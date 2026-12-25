@@ -17,7 +17,6 @@ export function gameRules(id: string): Resource {
     'klotski': $r('app.string.game_klotski_rules'),
     'guessnumber': $r('app.string.game_guessnumber_rules'),
     'memorycard': $r('app.string.game_memorycard_rules'),
-    'jumpjump': $r('app.string.game_jumpjump_rules'),
     'brickbreaker': $r('app.string.game_brickbreaker_rules'),
     'match3': $r('app.string.game_match3_rules')
   };

@@ -48,77 +48,98 @@ function audioFixture(options = {}) {
   const player = new (f.load(base + 'common/GameSoundPlayer.ets').GameSoundPlayer)();
   player.init({ async getRawFd(path) {
     assert(!opened.has(path), 'raw descriptor opened twice: ' + path);
-    assert(fs.existsSync('entry/src/main/resources/rawfile/' + path));
+    assert(fs.existsSync('entry/src/main/resources/rawfile/' + path), 'missing ' + path);
     opened.add(path); requested.push(path); return { fd: fd++, offset: 0, length: 100 };
   }, async closeRawFd(path) { assert(opened.delete(path)); closed.push(path); } });
   sound.selectGame('snake');
   return { f, sound, E, player, pools, opened, closed, requested };
 }
 
-test('only published games, their child modes and shared cues are packaged', () => {
+test('only 9 sound families (18 WAVs) and 4 shared cues are packaged, covering all 65 active modes', () => {
   const f = fixture(), { modesForGame } = f.load(base + 'common/GameModes.ets');
+  const { soundFamilyForGame, soundPitchForGame } = f.load(base + 'common/GameSoundProfiles.ets');
   const games = f.data().getAllGames();
   const activeModes = games.flatMap(game => modesForGame(game.id));
   assert.equal(games.length, 60); assert.equal(activeModes.length, 65);
+  assert.equal(manifest.families.length, 9);
+  assert.equal(manifest.shared.length, 4);
   assert.deepEqual(manifest.games.map(game => game.id).sort(), activeModes.sort());
-  const paths = manifest.games.flatMap(game => [game.action.path, game.reward.path]).concat(manifest.shared.map(cue => cue.path));
+  for (const item of manifest.games) {
+    assert.equal(item.family, soundFamilyForGame(item.id));
+    assert.equal(item.pitch, soundPitchForGame(item.id));
+    assert(item.pitch >= 0.9 && item.pitch <= 1.1);
+  }
+  const paths = manifest.families.flatMap(item => [item.action.path, item.reward.path]).concat(manifest.shared.map(cue => cue.path));
   const packaged = fs.readdirSync('entry/src/main/resources/rawfile/sounds').map(name => 'sounds/' + name);
-  assert.equal(packaged.length, 134); assert.deepEqual(packaged.sort(), paths.sort());
+  assert.equal(packaged.length, 22); assert.deepEqual(packaged.sort(), paths.sort());
 });
 
-test('child modes load and play their own cues across switches and continuation', async () => {
+test('child modes load their family cues and reuse pool within the same family', async () => {
   const a = audioFixture(), bus = a.f.load(base + 'common/GameLifecycleBus.ets').GameLifecycleBus;
+  const { soundFamilyForGame } = a.f.load(base + 'common/GameSoundProfiles.ets');
   for (const [name, parent, modes] of [['CollectionViewModel','arithmetic',['compare','sequence','binary','targetsum']],
     ['ExpansionViewModel','rhythm',['beatjump']]]) {
     const vm = a.f.vm(name);
     vm.init(parent); bus.attach(vm); vm.startGame();
     for (const mode of modes) {
       vm.changeMode(mode); await settle();
-      assert.deepEqual(a.requested.slice(-6, -4), ['sounds/' + mode + '_action.wav', 'sounds/' + mode + '_reward.wav']);
+      const family = soundFamilyForGame(mode);
+      assert.equal(family, 'bell');
+      assert.deepEqual(a.requested.slice(-6, -4), ['sounds/family_' + family + '_action.wav', 'sounds/family_' + family + '_reward.wav']);
       const pool = a.pools.at(-1);
       if (parent === 'arithmetic') vm.choose(vm.state.choices.indexOf(vm.state.answer)); else vm.activate();
       assert(pool.played.length > 0, mode);
       const snapshot = vm.exportContinuation();
       vm.changeMode(parent); await settle();
       assert(vm.importContinuation(snapshot)); await settle();
-      assert.equal(a.requested.at(-6), 'sounds/' + mode + '_action.wav');
     }
     bus.detach(vm); vm.dispose(); await settle();
   }
+  // Same-family switching (arithmetic -> sudoku, both 'bell') should reuse the active pool.
+  a.sound.selectGame('arithmetic'); await settle();
+  const poolsBefore = a.pools.length;
+  const reqBefore = a.requested.length;
+  a.sound.selectGame('sudoku'); await settle();
+  assert.equal(a.pools.length, poolsBefore);
+  assert.equal(a.requested.length, reqBefore);
   await a.player.dispose();
 });
 
-test('every WAV is mono 44.1 kHz PCM with nonzero audio, fade edges, no clipping and matching hash', () => {
-  const files = manifest.games.flatMap(game => [game.action, game.reward]).concat(manifest.shared);
+test('every WAV is mono 22.05 kHz PCM with nonzero audio, fade edges, no clipping and matching hash', () => {
+  const files = manifest.families.flatMap(item => [item.action, item.reward]).concat(manifest.shared);
   const hashes = new Set();
   for (const item of files) {
     const bytes = fs.readFileSync('entry/src/main/resources/rawfile/' + item.path);
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF'); assert.equal(bytes.toString('ascii', 8, 16), 'WAVEfmt ');
     assert.equal(bytes.readUInt16LE(20), 1); assert.equal(bytes.readUInt16LE(22), 1);
-    assert.equal(bytes.readUInt32LE(24), 44100); assert.equal(bytes.readUInt16LE(34), 16);
+    assert.equal(bytes.readUInt32LE(24), 22050); assert.equal(bytes.readUInt16LE(34), 16);
     assert.equal(bytes.readUInt32LE(40), bytes.length - 44); assert.equal(bytes.length, item.bytes);
     let peak = 0, power = 0;
     for (let i = 44; i < bytes.length; i += 2) { const value = bytes.readInt16LE(i); peak = Math.max(peak, Math.abs(value)); power += value * value; }
     assert(peak > 1000 && peak <= 21300, item.path + ': peak');
     assert(Math.sqrt(power / ((bytes.length - 44) / 2)) > 100, item.path + ': silent');
-    assert.equal(bytes.readInt16LE(44), 0); assert(Math.abs(bytes.readInt16LE(bytes.length - 2)) < 100);
+    assert.equal(bytes.readInt16LE(44), 0); assert.equal(Math.abs(bytes.readInt16LE(bytes.length - 2)) < 100, true);
     assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), item.sha256);
     assert(!hashes.has(item.sha256), item.path + ': duplicate'); hashes.add(item.sha256);
   }
 });
 
-test('playback waits for loadComplete, loads only six resources, throttles hits and prioritizes results', async () => {
+test('playback waits for loadComplete, REWARD overrides ACTION throttle, combo scales pitch, and results take priority', async () => {
   const a = audioFixture({ manualComplete: true }); await settle(); const pool = a.pools[0];
   assert.equal(a.requested.length, 6); assert.equal(a.opened.size, 0);
   a.sound.play('snake'); await settle(); assert.equal(pool.played.length, 0);
   pool.loaded.forEach(sound => pool.complete(sound));
-  a.sound.play('snake'); a.sound.play('snake', a.E.REWARD); await settle();
-  assert.equal(pool.played.length, 1); assert.equal(pool.played[0].parameters.loop, 0);
-  a.f.clock.advance(60); a.sound.play('snake', a.E.REWARD); await settle();
+  // Rapid duplicate ACTION is throttled, whereas higher-priority REWARD immediately plays!
+  a.sound.play('snake'); a.sound.play('snake'); a.sound.play('snake', a.E.REWARD); await settle();
+  assert.equal(pool.played.length, 2);
+  assert.equal(pool.played[0].parameters.loop, 0);
   assert.equal(pool.played[1].sound, 2);
+  const firstPitch = pool.played[1].parameters.pitch;
+  a.f.clock.advance(100); a.sound.play('snake', a.E.REWARD); await settle();
+  assert(pool.played[2].parameters.pitch > firstPitch, 'combo escalates pitch');
   a.sound.play('snake', a.E.WIN); await settle();
-  assert.equal(pool.played[2].sound, 4); assert.equal(pool.played[2].parameters.priority, 2);
-  assert.deepEqual(pool.stopped, [101, 102]); await a.player.dispose(); assert(pool.released);
+  assert.equal(pool.played[3].sound, 4); assert.equal(pool.played[3].parameters.priority, 2);
+  assert.deepEqual(pool.stopped, [101, 102, 103]); await a.player.dispose(); assert(pool.released);
 });
 
 test('mute stops current and in-flight streams, and unmute permits the next action', async () => {
@@ -180,11 +201,11 @@ test('background visibility and old-game callbacks cannot play after navigation'
   assert.equal(current.played.length, 1); await a.player.dispose();
 });
 
-test('rapid switches serialize FD loading and cancel obsolete preparation', async () => {
+test('rapid switches across families serialize FD loading and cancel obsolete preparation', async () => {
   const a = audioFixture({ deferLoad: true }); await settle();
-  assert.equal(a.opened.size, 1); a.sound.selectGame('tetris'); a.sound.selectGame('2048');
+  assert.equal(a.opened.size, 1); a.sound.selectGame('tetris'); a.sound.selectGame('xiangqi');
   a.pools[0].finishLoad(); await settle(); assert(a.pools[0].released);
-  assert.equal(a.pools.length, 2); assert.equal(a.requested[1], 'sounds/2048_action.wav');
+  assert.equal(a.pools.length, 2); assert.equal(a.requested[1], 'sounds/family_wood_action.wav');
   // Cancel the active load and verify its descriptor is closed when it returns.
   await a.player.dispose(); a.pools[1].finishLoad(); await settle(); assert.equal(a.opened.size, 0);
 });
@@ -203,14 +224,13 @@ test('completed streams are removed and stopping invalidates an unresolved play 
   await b.player.stop(); b.pools[0].finishPlay(701); await settle(); assert.deepEqual(b.pools[0].stopped, [701]); await b.player.dispose();
 });
 
-test('all 13 classic/puzzle ViewModels emit feedback for a legal player action', () => {
+test('all 12 classic/puzzle ViewModels emit feedback for a legal player action', () => {
   const cases = [
     ['Snake', 'snake', vm => { vm.newGame(); vm.turnRight(); }],
     ['Tetris', 'tetris', vm => { vm.startGame(); vm.moveLeft(); }],
     ['Game2048', '2048', vm => { vm.startGame(); vm.swipeLeft(); vm.swipeRight(); }],
     ['WhackMole', 'whackmole', vm => { vm.startGame(); vm.holes[0] = true; vm.whack(0); }],
     ['BrickBreaker', 'brickbreaker', vm => { vm.startGame(); vm.launchBall(); }],
-    ['JumpJump', 'jumpjump', vm => { vm.newGame(); vm.beginCharge(); vm.endCharge(); }],
     ['MemoryCard', 'memorycard', vm => { vm.startGame(); vm.flipCard(0); }],
     ['Minesweeper', 'minesweeper', vm => { vm.startGame(); vm.toggleFlag(0, 0); }],
     ['Match3', 'match3', vm => { vm.startGame(); vm.onGemClick(0, 0); vm.onGemClick(0, 1); }],
@@ -227,11 +247,11 @@ test('all 13 classic/puzzle ViewModels emit feedback for a legal player action',
 });
 
 test('collection illegal taps are silent, results play once, and restored games do not replay results', () => {
-  const f = fixture(), vm = f.vm('CollectionViewModel'), a = capture(f, 'tictactoe');
-  vm.init('tictactoe'); vm.startGame(); assert.equal(a.events.length, 0);
-  vm.tap(-1); assert.equal(a.events.length, 0); vm.tap(0); assert.equal(a.events[0].event, a.E.ACTION);
-  vm.tap(0); assert.equal(a.events.length, 1);
-  for (const index of [3,1,4,2]) { vm.tap(index); }
+  const f = fixture(), vm = f.vm('CollectionViewModel'), a = capture(f, 'lights');
+  vm.init('lights'); vm.difficulty = 'easy'; vm.startGame(); assert.equal(a.events.length, 0);
+  vm.tap(-1); assert.equal(a.events.length, 0);
+  vm.model.state.cols = 3; vm.model.state.board = [1, 1, 0, 1, 0, 0, 0, 0, 0]; vm.sync(false);
+  vm.tap(0);
   assert.equal(a.events.at(-1).event, a.E.WIN); const count = a.events.length;
   vm.tap(8); assert.equal(a.events.length, count);
   assert(vm.importContinuation(vm.exportContinuation())); assert.equal(a.events.length, count); vm.dispose();
@@ -253,9 +273,9 @@ test('xiangqi and chess result sounds agree with the displayed draw, win or loss
 });
 
 test('expansion successful moves/rewards play, undo/restore stay quiet, and melody keeps its original notes', () => {
-  const f = fixture(), vm = f.vm('ExpansionViewModel'), a = capture(f, 'pipes');
-  vm.init('pipes'); vm.startGame(); assert.equal(a.events.length, 0);
-  vm.tap(0); assert(a.events.length > 0); const count = a.events.length;
+  const f = fixture(), vm = f.vm('ExpansionViewModel'), a = capture(f, 'arrowclear');
+  vm.init('arrowclear'); vm.startGame(); assert.equal(a.events.length, 0);
+  vm.tap(vm.state.target[0]); assert(a.events.length > 0); const count = a.events.length;
   vm.undo(); assert.equal(a.events.length, count); assert(vm.importContinuation(vm.exportContinuation())); assert.equal(a.events.length, count);
   vm.dispose();
   const melody = f.vm('ExpansionViewModel'); a.sound.selectGame('melody'); melody.init('melody'); melody.startGame();

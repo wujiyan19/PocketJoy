@@ -211,7 +211,8 @@ export class BrickBreakerRules {
       // 根据击中挡板的位置调整水平速度
       const hitOffset = (newBall.x - paddleCenterX) / halfW; // -1 ~ 1
       const speed = Math.sqrt(newBall.vx * newBall.vx + newBall.vy * newBall.vy);
-      newBall.vx = speed * 0.6 * hitOffset;
+      const adjustedOffset = Math.abs(hitOffset) < 0.08 ? (hitOffset < 0 ? -0.08 : 0.08) : hitOffset;
+      newBall.vx = speed * 0.6 * adjustedOffset;
       // 保持总速度大小不变，重新计算 vy
       const newVySq = speed * speed - newBall.vx * newBall.vx;
       if (newVySq > 0) {

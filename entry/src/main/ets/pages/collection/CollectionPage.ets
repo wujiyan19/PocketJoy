@@ -15,6 +15,7 @@ import { modesForGame } from '../../common/GameModes';
 import { GameModePicker } from '../../components/GameModePicker';
 import { SettingsChoice } from '../../components/SettingsChoice';
 import { CollectionMathBoard } from './CollectionMathBoard';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
 
 @ComponentV2
 export struct CollectionPage {
@@ -24,8 +25,9 @@ export struct CollectionPage {
   @Local vm: CollectionViewModel = new CollectionViewModel();
   @Local game: GameInfo | undefined = undefined;
   private artLabels: string[] = [];
+  private reactionTouchedDown: boolean = false;
 
-  @Monitor('vm.isFinished', 'vm.confirmExit')
+  @Monitor('vm.isFinished', 'vm.confirmExit', 'vm.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.vm); }
 
   aboutToAppear(): void {
@@ -42,7 +44,13 @@ export struct CollectionPage {
       });
     }
     GameLifecycleBus.attach(this.vm);
-    if (!GameSessionTransfer.restore(this.vm)) { this.vm.startGame(); }
+    const continued: boolean = GameSessionTransfer.restore(this.vm);
+    if (continued || this.vm.offerSavedGame()) {
+      if (widgetLaunch.takeResume(this.gameId)) { this.vm.continueSavedGame(); }
+    } else {
+      widgetLaunch.takeResume(this.gameId);
+      if (this.gameId === 'nonogram') { this.vm.startGameAsync(); } else { this.vm.startGame(); }
+    }
     this.playTimeStateChanged();
   }
   aboutToDisappear(): void { GameLifecycleBus.detach(this.vm); this.vm.dispose(); }
@@ -110,8 +118,8 @@ export struct CollectionPage {
     GameHeader({ gameId: this.gameId, pathStack: this.pathStack, hasProgress: (): boolean => this.vm.hasProgress(), gameTitle: this.game?.name ?? '', showScore: false, showPause: false,
           rulesModeId: this.gameId === 'arithmetic' ? this.vm.modeId : '',
           showDifficulty: this.gameId !== 'reaction',
-          difficulty: this.vm.difficulty, onDifficultyChange: (d: GameDifficulty) => { this.vm.changeDifficulty(d); },
-          onBack: () => { this.requestExit(); }, onRestart: () => { this.vm.startGame(); } })
+          difficulty: this.vm.difficulty, onDifficultyChange: (d: GameDifficulty) => { this.vm.changeDifficultyAsync(d); },
+          onBack: () => { this.requestExit(); }, onRestart: () => { if (this.gameId === 'nonogram') { this.vm.startGameAsync(); } else { this.vm.startGame(); } } })
   }
 
   @Builder
@@ -132,17 +140,24 @@ export struct CollectionPage {
                 .fontSize(FontTokens.sizeBodySmall).fontColor(this.vm.lastCorrect ? SemanticColors.successText : SemanticColors.warningText)
             }
             if (this.gameId === 'nonogram') {
-              Row({ space: SpacingTokens.sm }) {
-                SettingsChoice({ label: $r('app.string.nonogram_fill'), selected: !this.vm.state.markEmpty,
-                  onChoose: () => { this.vm.setMarkEmpty(false); } }).id('nonogram-fill')
-                SettingsChoice({ label: $r('app.string.nonogram_mark'), selected: this.vm.state.markEmpty,
-                  onChoose: () => { this.vm.setMarkEmpty(true); } }).id('nonogram-mark')
-              }.width('100%')
+              if (this.vm.isGenerating) {
+                Column({ space: SpacingTokens.sm }) {
+                  LoadingProgress().width(36).height(36).color(SemanticColors.primary)
+                  Text($r('app.string.sudoku_generating')).fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary)
+                }.width('100%').padding(SpacingTokens.xl).alignItems(HorizontalAlign.Center)
+              } else {
+                Row({ space: SpacingTokens.sm }) {
+                  SettingsChoice({ label: $r('app.string.nonogram_fill'), selected: !this.vm.state.markEmpty,
+                    onChoose: () => { this.vm.setMarkEmpty(false); } }).id('nonogram-fill')
+                  SettingsChoice({ label: $r('app.string.nonogram_mark'), selected: this.vm.state.markEmpty,
+                    onChoose: () => { this.vm.setMarkEmpty(true); } }).id('nonogram-mark')
+                }.width('100%')
+              }
             }
             if (this.gameId === 'memorysequence') { this.SequenceRecall() }
             if (this.vm.isQuiz()) { this.Question() }
             if (this.gameId === 'flood') { this.FloodBoard() }
-            else if (this.gameId === 'nonogram') { this.NonogramBoard() }
+            else if (this.gameId === 'nonogram') { if (!this.vm.isGenerating) { this.NonogramBoard() } }
             else if (this.gameId === 'maze') {
               Stack() { this.Board() }.width('100%').id('maze-board')
                 .priorityGesture(PanGesture({ fingers: 1, direction: PanDirection.All, distance: SpacingTokens.md })
@@ -168,7 +183,18 @@ export struct CollectionPage {
                 .backgroundColor(this.vm.state.phase === 2 ? $r('app.color.reaction_go_bg') :
                   this.vm.state.phase === 1 ? $r('app.color.reaction_wait_bg') : SemanticColors.selectionSurface)
                 .accessibilityText(this.reactionText())
-                .onClick(() => { this.vm.tap(0); })
+                .onTouch((event: TouchEvent) => {
+                  if (event.type === TouchType.Down) {
+                    this.reactionTouchedDown = true;
+                    this.vm.tap(0);
+                  } else if (event.type === TouchType.Cancel) {
+                    this.reactionTouchedDown = false;
+                  }
+                })
+                .onClick(() => {
+                  if (this.reactionTouchedDown) { this.reactionTouchedDown = false; return; }
+                  this.vm.tap(0);
+                })
             }
             if (this.gameId === 'flood') {
               Row({ space: SpacingTokens.sm }) {
@@ -227,15 +253,28 @@ export struct CollectionPage {
           }).width('100%').padding({ top: SpacingTokens.sm, bottom: SpacingTokens.base }).backgroundColor(SemanticColors.selectionSurface)
         }
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
-      if (this.vm.state.outcome !== 0) {
+      if (this.vm.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.vm.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.vm.startGame(); }
+        })
+      }
+      if (this.vm.state.outcome !== 0 && !this.vm.resumePending) {
         GameResultDialog({ shareGameId: this.gameId, title: this.resultTitle(), detail: this.resultDetail(), showDetail: true,
           primaryText: $r('app.string.result_play_again'), onPrimary: () => { this.vm.startGame(); },
           showSecondary: true, secondaryText: $r('app.string.exit_confirm_leave'), onSecondary: () => { this.pathStack.pop(); }, cardStyle: true,
           celebrate: this.vm.state.outcome === 1 })
       }
       if (this.vm.confirmExit) {
-        ExitConfirmDialog({ onConfirm: () => { this.vm.dismissExitConfirm(); this.pathStack.pop(); },
-          onCancel: () => { this.vm.dismissExitConfirm(); } })
+        ExitConfirmDialog({
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
+          onCancel: () => { this.vm.dismissExitConfirm(); }
+        })
       }
     }.width('100%').height('100%').backgroundColor(SemanticColors.bg)
   }

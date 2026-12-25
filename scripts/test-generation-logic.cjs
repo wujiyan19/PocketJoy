@@ -203,12 +203,13 @@ for (let level = 0; level < 3; level++) {
     const board = rules.shuffle({ next() { return calls++ === size * size - 2 ? 0 : 0.999999; } });
     assert(slideParity(board, size), 'retry exhaustion returned an unsolvable puzzle');
   });
-  test(`mines/${difficulties[level]}: 100 seeds × all 81 first cells preserve count, clues and safe opening`, () => {
-    const rules = new (f.rules('Minesweeper').MinesweeperRules)(9, 9), count = [8, 10, 14][level];
-    for (let seed = 1; seed <= 100; seed++) for (let first = 0; first < 81; first++) {
-      const r = Math.floor(first / 9), c = first % 9, board = rules.placeMines(rules.emptyBoard(), count, r, c, f.rng(seed));
+  test(`mines/${difficulties[level]}: seeds × all first cells preserve count, clues and safe opening`, () => {
+    const size = [9, 12, 16][level], count = [10, 24, 45][level], seeds = size === 16 ? 15 : 40;
+    const rules = new (f.rules('Minesweeper').MinesweeperRules)(size, size);
+    for (let seed = 1; seed <= seeds; seed++) for (let first = 0; first < size * size; first++) {
+      const r = Math.floor(first / size), c = first % size, board = rules.placeMines(rules.emptyBoard(), count, r, c, f.rng(seed));
       assert.equal(board.flat().filter(v => v === -1).length, count); assert.equal(board[r][c], 0);
-      for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
         if (Math.abs(y - r) <= 1 && Math.abs(x - c) <= 1) assert.notEqual(board[y][x], -1);
         if (board[y][x] === -1) continue;
         let adjacent = 0;
@@ -265,8 +266,8 @@ test('mole: each spawn contains 1–2 distinct targets and terminates for a repe
   }
   for (const value of [0, 0.1, 0.5, 0.999999]) assert([1, 2].includes(rules.spawnHoles(bounded(value)).filter(Boolean).length));
 });
-test('quiz: 18000 rounds have one distinct correct option and repeated RNG cannot block generation', () => {
-  for (const id of ['arithmetic', 'compare', 'sequence', 'binary', 'targetsum', 'missing']) for (let level = 0; level < 3; level++) {
+test('quiz: 15000 rounds have one distinct correct option and repeated RNG cannot block generation', () => {
+  for (const id of ['arithmetic', 'compare', 'sequence', 'binary', 'targetsum']) for (let level = 0; level < 3; level++) {
     for (let seed = 1; seed <= 100; seed++) {
       const m = create(id, level, seed);
       for (let round = 0; round < 10; round++) {
@@ -278,8 +279,7 @@ test('quiz: 18000 rounds have one distinct correct option and repeated RNG canno
         if (id === 'sequence') assert.equal(s.answer, s.target[1] - s.target[0] === s.target[2] - s.target[1] ? s.target[3] + s.target[1] - s.target[0] : s.target[3] * 2);
         if (id === 'binary') assert.equal(s.answer, parseInt(s.prompt.split('₂')[0], 2));
         if (id === 'targetsum') assert.equal(s.answer, numbers[2] - numbers[0] - numbers[1]);
-        if (id === 'missing') assert.deepEqual(s.target.filter(v => !s.board.includes(v)), [s.answer]);
-        if (id === 'missing') m.action(); m.choose(s.choices.indexOf(s.answer));
+        m.choose(s.choices.indexOf(s.answer));
       }
       assert.equal(m.state.score, (level + 1) * 1000); assert.equal(m.state.outcome, 1);
     }
@@ -328,10 +328,9 @@ test('brick levels: every generated layout stays inside the board and high-level
     assert(bounced, `level ${level} ball tunnels through the paddle`);
   }
 });
-test('classic generators: 2048 mass, distinct memory pairs, unique secrets, reachable jumps, food and tetrominoes', () => {
+test('classic generators: 2048 mass, distinct memory pairs, unique secrets, food and tetrominoes', () => {
   const { Game2048Rules } = f.rules('Game2048'), merge = new Game2048Rules(4);
   const memory = new (f.rules('MemoryCard').MemoryCardRules)(), guess = new (f.rules('GuessNumber').GuessNumberRules)();
-  const { JumpJumpRules, JumpPlatform } = f.rules('JumpJump');
   const snake = new (f.rules('Snake').SnakeRules)(20, 20);
   const { TetrisRules, SHAPES } = f.rules('Tetris'), tetris = new TetrisRules(10, 20);
   for (let seed = 1; seed <= 500; seed++) {
@@ -346,10 +345,6 @@ test('classic generators: 2048 mass, distinct memory pairs, unique secrets, reac
       assert.equal(groups.size, pairs); assert([...groups.values()].every(n => n === 2));
       const secret = guess.generateSecret(guess.secretLength(d), rng); assert(/^\d+$/.test(secret)); assert.equal(new Set(secret).size, guess.secretLength(d));
       assert.equal(guess.evaluate(secret, secret).a, secret.length);
-      const cfg = JumpJumpRules.configFor(d), current = new JumpPlatform(100, cfg.width), target = JumpJumpRules.spawnNext(current, d);
-      const charge = (target.centerX - current.centerX) / JumpJumpRules.maxJumpDistance(d); assert(charge > 0 && charge <= 1);
-      assert(JumpJumpRules.judge(current.centerX + JumpJumpRules.jumpDistance(charge, d), target).landed);
-      assert(JumpJumpRules.judge(current.centerX + JumpJumpRules.jumpDistance(1, d), target).landed);
     }
     const body = snake.initialSnake(), food = snake.spawnFood(body, rng); assert(food.x >= 0 && food.x < 20 && food.y >= 0 && food.y < 20);
     assert(!body.some(p => p.x === food.x && p.y === food.y));

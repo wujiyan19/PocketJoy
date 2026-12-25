@@ -9,6 +9,7 @@ import { GameDifficulty, GameStatus } from '../common/GameConstants';
 import { ContinuationValidation as V } from '../common/GameSessionTransfer';
 import { GameDataManager } from '../model/GameData';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { KlotskiBlock, KlotskiRules } from '../model/game/KlotskiModel';
 import { RandomSource, RealRandom } from '../model/game/RandomSource';
@@ -62,6 +63,8 @@ export class KlotskiViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   /** 退出确认弹窗显隐（F2：对局中返回需确认，防误丢步数进度） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
 
   private rules: KlotskiRules = new KlotskiRules(BW, BH);
   private random: RandomSource;
@@ -69,6 +72,10 @@ export class KlotskiViewModel implements GameLifecycleObserver {
 
   startGame(): void {
     gameSound.stop(GAME_ID);
+    this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     GameDataManager.recordGameStarted(GAME_ID);
     this.blocks = this.rules.deal(this.difficulty, this.random);
     this.grid = this.rules.buildGrid(this.blocks);
@@ -87,7 +94,7 @@ export class KlotskiViewModel implements GameLifecycleObserver {
 
   /** 点击某格：选中/取消该格棋子 */
   selectBlockAt(r: number, c: number): void {
-    if (this.status !== GameStatus.PLAYING) { return; }
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending) { return; }
     const id = this.grid[r][c];
     if (id === null) { return; }
     this.selId = (this.selId === id) ? '' : id;
@@ -95,7 +102,7 @@ export class KlotskiViewModel implements GameLifecycleObserver {
   }
 
   moveBlock(dx: number, dy: number): void {
-    if (this.selId === '' || this.status !== GameStatus.PLAYING) { return; }
+    if (this.selId === '' || this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending) { return; }
     if (!this.rules.canMove(this.blocks, this.grid, this.selId, dx, dy)) { return; }
     this.blocks = this.rules.apply(this.blocks, this.selId, dx, dy);
     this.grid = this.rules.buildGrid(this.blocks);
@@ -106,6 +113,7 @@ export class KlotskiViewModel implements GameLifecycleObserver {
     if (moved && this.rules.isWin(moved)) {
       gameSound.play(GAME_ID, GameSoundEvent.WIN);
       this.status = GameStatus.OVER;
+      LocalGameSave.clear(GAME_ID, this.savedGameRevision);
       // 步数越少得分越高
       GameDataManager.updateHighScore(GAME_ID, this.rules.score(this.stepCount));
     }
@@ -163,6 +171,8 @@ export class KlotskiViewModel implements GameLifecycleObserver {
   // —— GameLifecycleObserver（完成才计分、无定时器：切后台无需暂停/结算）——
   onAppHidden(): void {
     gameSound.stop(GAME_ID);
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -175,6 +185,7 @@ export class KlotskiViewModel implements GameLifecycleObserver {
 
   /** 页面返回按钮与系统侧滑共用：进行中弹确认（进度无保存机制，防误退），其余放行 */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING) {
       gameSound.stop(GAME_ID); this.confirmExit = true;
@@ -189,9 +200,26 @@ export class KlotskiViewModel implements GameLifecycleObserver {
 
   /** 页面销毁：无定时器可停（保持全部 VM 的 dispose 形态统一） */
   dispose(): void {
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    this.resumePending = false;
+  }
 
   hasProgress(): boolean { return this.status !== GameStatus.OVER && this.stepCount > 0; }
 
@@ -247,6 +275,8 @@ export class KlotskiViewModel implements GameLifecycleObserver {
       this.status = s.status;
       this.difficulty = s.difficulty;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       this.blocks = s.blocks.map((b: KlotskiBlock): KlotskiBlock => new KlotskiBlock(b.id, b.w, b.h, b.x, b.y, b.target));
       this.grid = this.rules.buildGrid(this.blocks);
       this.syncPieceViews();

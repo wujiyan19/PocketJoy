@@ -111,10 +111,12 @@ export struct GameResultDialog {
   private async shareResult(target?: harmonyShare.SharableTarget): Promise<void> {
     if (this.sharing || this.actionTaken) { return; }
     this.sharing = true;
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const path: string = context.cacheDir + '/result-' + Date.now().toString() + '.png';
+    let path: string = '';
     let imageWritten: boolean = false;
     try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
+      if (!context) { return; }
+      path = context.cacheDir + '/result-' + Date.now().toString() + '.png';
       const pixels: image.PixelMap = await this.getUIContext().getComponentSnapshot().get('result-share-content');
       const packer: image.ImagePacker = image.createImagePacker();
       let bytes: ArrayBuffer;
@@ -138,11 +140,15 @@ export struct GameResultDialog {
       }
     } catch (error) {
       hilog.error(0, 'ResultShare', 'Result sharing failed: %{public}s', JSON.stringify(error));
-      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.result_share_failed') });
+      try {
+        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.result_share_failed') });
+      } catch (e) {}
     } finally {
       // ShareController.show resolves when the panel opens. Keep the image available
       // to receiving apps; this is temporary data in the system-managed app cache.
-      if (target && imageWritten) { fileIo.unlinkSync(path); }
+      if (target && imageWritten && path.length > 0) {
+        try { fileIo.unlinkSync(path); } catch (e) {}
+      }
       this.sharing = false;
     }
   }
@@ -218,7 +224,9 @@ export struct GameResultDialog {
               .backgroundColor(SemanticColors.surfaceHover).fontColor(SemanticColors.textPrimary)
               .enabled(!this.actionTaken).onClick(() => { this.choose(this.onSecondary); })
           }
-          Column() { this.ShareButton() }.layoutWeight(1)
+          if (this.shareGameId.length > 0) {
+            Column() { this.ShareButton() }.layoutWeight(1)
+          }
         }.width('100%').margin({ top: SpacingTokens.sm })
         Button($r('app.string.exit_confirm_leave'), { buttonStyle: ButtonStyleMode.TEXTUAL })
           .id('sokoban-result-exit').fontColor(SemanticColors.textSecondary)

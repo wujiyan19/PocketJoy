@@ -25,28 +25,8 @@
       "value": "1 Man"
     },
     {
-      "name": "restaurant_prepare",
-      "value": "Tap to cook"
-    },
-    {
-      "name": "restaurant_serve",
-      "value": "Tap to serve"
-    },
-    {
       "name": "rhythm_errors",
       "value": "Misses: %d / 5"
-    },
-    {
-      "name": "room_tower_max",
-      "value": "Max level"
-    },
-    {
-      "name": "room_tower_upgrade",
-      "value": "Upgrade %d"
-    },
-    {
-      "name": "room_tower_build",
-      "value": "Build %d"
     },
     {
       "name": "fisheat_steer",
@@ -73,10 +53,6 @@
       "value": "%d layers"
     },
     {
-      "name": "home_daily_greeting",
-      "value": "A thought for today"
-    },
-    {
       "name": "home_daily_recommendation",
       "value": "Today's picks"
     },
@@ -91,10 +67,6 @@
     {
       "name": "home_daily_refresh_a11y",
       "value": "Refresh recommended games"
-    },
-    {
-      "name": "linerescue_draw_hint",
-      "value": "Draw a protective line around the dog, then start. Keep the dog safe for 10 seconds."
     },
     {
       "name": "daily_inspiration_01",
@@ -250,15 +222,11 @@
     },
     {
       "name": "EntryAbility_desc",
-      "value": "玩趣盒 Main Entry"
+      "value": "PocketJoy Main Entry"
     },
     {
       "name": "EntryAbility_label",
-      "value": "玩趣盒"
-    },
-    {
-      "name": "app_splash_title",
-      "value": "玩趣盒"
+      "value": "PocketJoy"
     },
     {
       "name": "tab_featured",
@@ -273,16 +241,8 @@
       "value": "Profile"
     },
     {
-      "name": "home_banner_title",
-      "value": "Let's play today!"
-    },
-    {
       "name": "home_banner_subtitle",
       "value": "Handpicked games await you"
-    },
-    {
-      "name": "home_hot_title",
-      "value": "Hot Picks"
     },
     {
       "name": "home_recent_title",
@@ -323,10 +283,6 @@
     {
       "name": "play_history_empty_desc",
       "value": "Games you play will appear here. Start your first game!"
-    },
-    {
-      "name": "home_featured_subtitle",
-      "value": "Curated for you"
     },
     {
       "name": "search_placeholder",
@@ -377,10 +333,6 @@
       "value": "Played"
     },
     {
-      "name": "profile_stat_best",
-      "value": "Best Score"
-    },
-    {
       "name": "profile_ranking_title",
       "value": "Frequently played"
     },
@@ -426,7 +378,7 @@
     },
     {
       "name": "game_tetris_name",
-      "value": "Tetris"
+      "value": "Stack Drop"
     },
     {
       "name": "game2048_history_compact",
@@ -446,7 +398,7 @@
     },
     {
       "name": "game_whackmole_name",
-      "value": "Whack-a-Mole"
+      "value": "Meadow Pop"
     },
     {
       "name": "mine_reveal_mode",
@@ -510,7 +462,7 @@
     },
     {
       "name": "game_tetris_desc",
-      "value": "Classic Tetris, clear lines to score"
+      "value": "Rotate and stack falling blocks, clear full rows to score"
     },
     {
       "name": "game_2048_desc",
@@ -518,7 +470,7 @@
     },
     {
       "name": "game_whackmole_desc",
-      "value": "Quick reflexes, tap the popping moles"
+      "value": "Quick reflexes — tap woodland sprites popping from meadow burrows"
     },
     {
       "name": "game_minesweeper_desc",
@@ -605,10 +557,6 @@
       "value": "Steps"
     },
     {
-      "name": "best_label",
-      "value": "Best"
-    },
-    {
       "name": "attempts_label",
       "value": "Attempts"
     },
@@ -625,24 +573,12 @@
       "value": "Tap cell · Enter number"
     },
     {
-      "name": "game_slidepuzzle_subtitle",
-      "value": "Slide tiles to restore order"
-    },
-    {
       "name": "game_klotski_subtitle_format",
       "value": "Steps %1$d"
     },
     {
       "name": "game_guessnumber_subtitle_format",
       "value": "Attempts %1$d / %2$d"
-    },
-    {
-      "name": "game_memorycard_subtitle_format",
-      "value": "Matched %1$d / %2$d"
-    },
-    {
-      "name": "game_2048_hint",
-      "value": "Swipe to move tiles"
     },
     {
       "name": "game_tetris_drop",
@@ -725,14 +661,6 @@
       "value": "Guess a %1$d-digit code with unique digits"
     },
     {
-      "name": "guess_hint_submit_format",
-      "value": "Enter %1$d digits then submit"
-    },
-    {
-      "name": "guess_tries_format",
-      "value": "Tried: %1$d/%2$d"
-    },
-    {
       "name": "guess_records_title",
       "value": "Guess History"
     },
@@ -743,10 +671,6 @@
     {
       "name": "klotski_exit",
       "value": "Exit"
-    },
-    {
-      "name": "klotski_move",
-      "value": "Move"
     },
     {
       "name": "a11y_direction_up",
@@ -806,23 +730,15 @@
     },
     {
       "name": "a11y_whack_hole_format",
-      "value": "Hole %1$d"
+      "value": "Burrow %1$d"
     },
     {
       "name": "a11y_whack_has_mole",
-      "value": ", Mole"
+      "value": ", Sprite"
     },
     {
       "name": "a11y_whack_empty",
       "value": ", Empty"
-    },
-    {
-      "name": "a11y_game_card_format",
-      "value": "%1$s, %2$s"
-    },
-    {
-      "name": "card_played_time",
-      "value": "Played %1$s h"
     },
     {
       "name": "play_time_hours",
@@ -881,28 +797,12 @@
       "value": "Back"
     },
     {
-      "name": "a11y_header_difficulty",
-      "value": "Difficulty Settings"
-    },
-    {
       "name": "a11y_header_pause",
       "value": "Pause"
     },
     {
       "name": "a11y_header_resume",
       "value": "Resume"
-    },
-    {
-      "name": "a11y_header_restart",
-      "value": "Restart"
-    },
-    {
-      "name": "a11y_dialog_play_again",
-      "value": "Play Again"
-    },
-    {
-      "name": "a11y_dialog_back",
-      "value": "Back to Home"
     },
     {
       "name": "a11y_2048_tile_format",
@@ -931,42 +831,6 @@
     {
       "name": "a11y_slide_tile_format",
       "value": "Tile %1$d"
-    },
-    {
-      "name": "game_jumpjump_name",
-      "value": "JumpJump"
-    },
-    {
-      "name": "game_jumpjump_desc",
-      "value": "Hold to charge, release to jump to the next platform"
-    },
-    {
-      "name": "game_jumpjump_score_label",
-      "value": "pts"
-    },
-    {
-      "name": "game_jumpjump_hint",
-      "value": "Hold the screen to charge, release to jump"
-    },
-    {
-      "name": "a11y_jumpjump_charge_bar",
-      "value": "Charge bar"
-    },
-    {
-      "name": "a11y_jumpjump_player",
-      "value": "Player"
-    },
-    {
-      "name": "a11y_jumpjump_next_platform",
-      "value": "Next platform"
-    },
-    {
-      "name": "a11y_jumpjump_charging",
-      "value": "Charging"
-    },
-    {
-      "name": "a11y_jumpjump_platform",
-      "value": "Platform"
     },
     {
       "name": "brick_drag_strip",
@@ -1009,14 +873,6 @@
       "value": "Move paddle right"
     },
     {
-      "name": "a11y_brickbreaker_paddle",
-      "value": "Paddle"
-    },
-    {
-      "name": "a11y_brickbreaker_ball",
-      "value": "Ball"
-    },
-    {
       "name": "match3_swap_hint",
       "value": "Swipe toward a neighbor or tap two adjacent gems"
     },
@@ -1031,10 +887,6 @@
     {
       "name": "game_match3_score_label",
       "value": "pts"
-    },
-    {
-      "name": "game_match3_hint",
-      "value": "Tap a gem to select, then tap an adjacent gem to swap"
     },
     {
       "name": "game_match3_moves_label",
@@ -1075,10 +927,6 @@
     {
       "name": "settings_title",
       "value": "Settings"
-    },
-    {
-      "name": "settings_entry_desc",
-      "value": "Appearance, gameplay, data and about"
     },
     {
       "name": "settings_intro",
@@ -1214,7 +1062,7 @@
     },
     {
       "name": "settings_statement_content",
-      "value": "Little Games is a collection of local single-player casual games. Chinese chess and chess offer offline computer opponents. Scores track your personal play. Games use different scoring rules, so scores do not represent a shared competitive ranking. Enjoy games in moderation."
+      "value": "PocketJoy is a collection of local single-player casual games. Chinese chess and chess offer offline computer opponents. Scores track your personal play. Games use different scoring rules, so scores do not represent a shared competitive ranking. Enjoy games in moderation."
     },
     {
       "name": "settings_privacy_title",
@@ -1222,7 +1070,7 @@
     },
     {
       "name": "settings_privacy_content",
-      "value": "This version requires no account and does not upload play data to servers. Scores, play history, unfinished Sudoku/2048 games and settings stay on this device, with no in-app cloud sync. Clearing play data removes scores, history and local saves; restoring defaults only resets preferences. Uninstalling or clearing app data may remove local records."
+      "value": "This version requires no account and does not upload play data to servers. Scores, play history, unfinished local saves (for all games except Reaction), favorites, daily play dates, and settings stay on this device, with no in-app cloud sync. Clearing play data removes scores, history, play dates, and local saves while keeping favorites and settings; restoring defaults only resets preferences. Uninstalling or clearing app data may remove local records."
     },
     {
       "name": "settings_permission_title",
@@ -1238,7 +1086,7 @@
     },
     {
       "name": "settings_help_content",
-      "value": "Use the game header to change difficulty or restart. The default difficulty applies the next time you enter a game. With difficulty memory enabled, each game uses your last selection. Sudoku and 2048 save unfinished games automatically; choose to continue or start a new game when you return. Other games do not retain unfinished progress after leaving. Language and text size follow system settings."
+      "value": "Use the game header to change difficulty or restart. The default difficulty applies the next time you enter a game. With difficulty memory enabled, each game uses your last selection. All games except Reaction automatically save unfinished rounds when you leave or switch apps, letting you continue or start fresh next time. Favorited games appear at the top for quick access. Language and text size follow system settings."
     },
     {
       "name": "settings_selected",
@@ -1266,7 +1114,7 @@
     },
     {
       "name": "continuation_help_content",
-      "value": "Use the system continuation entry on a nearby phone or tablet signed in to the same HUAWEI ID to continue your game or page. Both devices need a compatible app version and system continuation enabled. Snake, Tetris, Whack-a-Mole and Brick Breaker pause on arrival; tap resume when ready. Wait for Sudoku generation to finish before continuing."
+      "value": "Use the system continuation entry on a nearby phone or tablet signed in to the same HUAWEI ID to continue your game or page. Both devices need a compatible app version and system continuation enabled. Snake, Stack Drop, Meadow Pop, and Brick Breaker pause on arrival; tap resume when ready. Wait for Sudoku generation to finish before continuing."
     },
     {
       "name": "continuation_help_title",
@@ -1309,24 +1157,12 @@
       "value": "Some clues do not match yet. Keep adjusting."
     },
     {
-      "name": "collection_turn",
-      "value": "Local two-player · Player %d to move"
-    },
-    {
       "name": "collection_steps",
       "value": "Moves: %d"
     },
     {
       "name": "collection_round",
       "value": "Question %d / 10 · Score %d"
-    },
-    {
-      "name": "collection_player_win",
-      "value": "Player %d wins"
-    },
-    {
-      "name": "collection_draw",
-      "value": "Draw"
     },
     {
       "name": "collection_win",
@@ -1369,18 +1205,6 @@
       "value": "Recalled %d / %d"
     },
     {
-      "name": "collection_stones",
-      "value": "Stones remaining: %d"
-    },
-    {
-      "name": "collection_rows",
-      "value": "Row clues (top to bottom)"
-    },
-    {
-      "name": "collection_columns",
-      "value": "Column clues (left to right)"
-    },
-    {
       "name": "collection_post",
       "value": "Post %d"
     },
@@ -1393,76 +1217,8 @@
       "value": "Row %d, column %d: %s"
     },
     {
-      "name": "collection_count",
-      "value": "%d games"
-    },
-    {
       "name": "collection_new",
       "value": "New games · Try something different"
-    },
-    {
-      "name": "collection_duel_score",
-      "value": "Completed rounds"
-    },
-    {
-      "name": "game_tictactoe_name",
-      "value": "Three in a Row"
-    },
-    {
-      "name": "game_tictactoe_desc",
-      "value": "Local two-player three-in-a-row."
-    },
-    {
-      "name": "game_tictactoe_rules",
-      "value": "Take turns placing × and ○. Make a line of three horizontally, vertically or diagonally. A full board without a line is a draw."
-    },
-    {
-      "name": "game_gomoku_name",
-      "value": "Five in a Row"
-    },
-    {
-      "name": "game_gomoku_desc",
-      "value": "Make five in a row on a 9×9 board."
-    },
-    {
-      "name": "game_gomoku_rules",
-      "value": "Two local players take turns. Five or more consecutive pieces wins in any direction. Free placement rules; no forbidden moves."
-    },
-    {
-      "name": "game_reversi_name",
-      "value": "Disc Reversal"
-    },
-    {
-      "name": "game_reversi_desc",
-      "value": "Bracket opposing discs to capture them."
-    },
-    {
-      "name": "game_reversi_rules",
-      "value": "Play locally with two players. Place a disc to bracket opponents along a straight line and flip them. A player with no move passes automatically. When neither can move, most discs wins. Dots mark legal moves."
-    },
-    {
-      "name": "game_fourline_name",
-      "value": "Falling Four"
-    },
-    {
-      "name": "game_fourline_desc",
-      "value": "Drop pieces and connect four."
-    },
-    {
-      "name": "game_fourline_rules",
-      "value": "Two local players tap a column in turn. Pieces fall to the lowest empty slot. Connect four in any direction to win."
-    },
-    {
-      "name": "game_nim_name",
-      "value": "Take the Stones"
-    },
-    {
-      "name": "game_nim_desc",
-      "value": "Take one to three; the last stone wins."
-    },
-    {
-      "name": "game_nim_rules",
-      "value": "Two local players remove 1–3 stones per turn, up to the remaining count. Taking the last stone wins. Difficulty changes the starting pile."
     },
     {
       "name": "game_lights_name",
@@ -1621,18 +1377,6 @@
       "value": "Study the sequence, then tap Ready to hide it. Tap the digits in the same order, including repetitions. One incorrect tap ends the round."
     },
     {
-      "name": "game_missing_name",
-      "value": "Missing Memory"
-    },
-    {
-      "name": "game_missing_desc",
-      "value": "Remember a set and find the missing number."
-    },
-    {
-      "name": "game_missing_rules",
-      "value": "Memorize the displayed set, then tap Ready. One number disappears. Choose the missing number from memory. Ten questions; correct answers earn points."
-    },
-    {
       "name": "game_reaction_name",
       "value": "Signal Tap"
     },
@@ -1699,10 +1443,6 @@
     {
       "name": "collection_art_tower",
       "value": "Post %d, discs from top to bottom: %s"
-    },
-    {
-      "name": "collection_art_card",
-      "value": "Memory card %d"
     },
     {
       "name": "game_blockfit_name",
@@ -1965,54 +1705,6 @@
       "value": "Swipe the board to move"
     },
     {
-      "name": "game_pipes_name",
-      "value": "Pipe Connect"
-    },
-    {
-      "name": "game_pipes_desc",
-      "value": "Tap a pipe to rotate it clockwise"
-    },
-    {
-      "name": "game_pipes_rules",
-      "value": "Tap a pipe to rotate it clockwise. Connect the blue source to the outlet through every pipe with no open leaks. Blue marks the connected flow."
-    },
-    {
-      "name": "game_differences_name",
-      "value": "Spot the Difference"
-    },
-    {
-      "name": "game_differences_desc",
-      "value": "Compare the two scenes and tap changed objects in the right scene"
-    },
-    {
-      "name": "game_differences_rules",
-      "value": "Compare the two scenes and tap changed objects in the right scene. Find every difference to win. Three incorrect taps end the game. Found differences receive a border."
-    },
-    {
-      "name": "game_roomdefense_name",
-      "value": "Room Defense"
-    },
-    {
-      "name": "game_roomdefense_desc",
-      "value": "Build towers in six slots to defend the room"
-    },
-    {
-      "name": "game_roomdefense_rules",
-      "value": "Build towers in six slots to defend the room. Earn coins every second, upgrade towers and repair the door. Defeat every enemy while keeping the room intact to win."
-    },
-    {
-      "name": "game_basketball_name",
-      "value": "Basketball Shots"
-    },
-    {
-      "name": "game_basketball_desc",
-      "value": "Tap near the hoop to aim a high arc"
-    },
-    {
-      "name": "game_basketball_rules",
-      "value": "Tap near the hoop to aim a high arc. The ball must pass down through the hoop to score. The hoop moves on normal and hard modes. Make the target number of baskets within sixteen shots."
-    },
-    {
       "name": "game_solitaire_name",
       "value": "Klondike Solitaire"
     },
@@ -2025,18 +1717,6 @@
       "value": "Draw one card from the stock. Select a face-up card and tap a destination column. Build columns in alternating colors and descending ranks; only kings fill empty columns. Use Foundation to build each suit from ace to king. Collect all cards to win."
     },
     {
-      "name": "game_characters_name",
-      "value": "Character Builder"
-    },
-    {
-      "name": "game_characters_desc",
-      "value": "Study the target Chinese character and choose its components"
-    },
-    {
-      "name": "game_characters_rules",
-      "value": "Study the target Chinese character and choose its components. A component can be chosen more than once. Check the combination to advance. Complete eight characters to win; three mistakes end the game."
-    },
-    {
       "name": "game_rhythm_name",
       "value": "Falling Beats"
     },
@@ -2047,18 +1727,6 @@
     {
       "name": "game_rhythm_rules",
       "value": "Start the sequence and tap the matching lane key as a note reaches the line. Closer timing earns more points. Complete the sequence to win; five missed or incorrect taps end the game."
-    },
-    {
-      "name": "game_restaurant_name",
-      "value": "Mini Restaurant"
-    },
-    {
-      "name": "game_restaurant_desc",
-      "value": "Spend two coins to cook a dish and wait for it to enter the serving stock"
-    },
-    {
-      "name": "game_restaurant_rules",
-      "value": "Spend two coins to cook a dish and wait for it to enter the serving stock. Tap a customer to serve the requested dish and earn ten coins. Complete the target orders within two minutes. Losing five customers ends the game."
     },
     {
       "name": "game_linktiles_name",
@@ -2097,18 +1765,6 @@
       "value": "Tap a group of at least two orthogonally adjacent blocks of one color. Larger groups earn squared bonuses. Blocks fall down and empty columns slide left. Clear the board or meet the target when no groups remain to win."
     },
     {
-      "name": "game_slotpair_name",
-      "value": "Drop Pairs"
-    },
-    {
-      "name": "game_slotpair_desc",
-      "value": "Tap a column to drop the next block"
-    },
-    {
-      "name": "game_slotpair_rules",
-      "value": "Tap a column to drop the next block. Adjacent groups of at least two matching blocks clear and cascade. Finish the sequence with an empty board to win. A full board or leftover blocks at the end loses."
-    },
-    {
       "name": "game_buscolor_name",
       "value": "Passenger Boarding"
     },
@@ -2119,30 +1775,6 @@
     {
       "name": "game_buscolor_rules",
       "value": "Passengers board matching buses in queue order. A bus leaves when its three seats fill. Tap the front bus of a lane to send it to one of three waiting slots. Board everyone to win. Undo to change the dispatch order if slots are blocked."
-    },
-    {
-      "name": "game_yarn_name",
-      "value": "Yarn Reels"
-    },
-    {
-      "name": "game_yarn_desc",
-      "value": "Choose a reel, then tap a yarn column to wind its exposed run of one color"
-    },
-    {
-      "name": "game_yarn_rules",
-      "value": "Choose a reel, then tap a yarn column to wind its exposed run of one color. Empty reels accept any color; partially filled reels accept only their color. Eight units complete a reel. Wind all yarn to win."
-    },
-    {
-      "name": "game_sand_name",
-      "value": "Sand Vacuum"
-    },
-    {
-      "name": "game_sand_desc",
-      "value": "Select a colored nozzle and tap matching sand"
-    },
-    {
-      "name": "game_sand_rules",
-      "value": "Select a colored nozzle and tap matching sand. Collect connected grains, up to the remaining space in an eight-grain can. Sand falls down afterward. Fill two cans per color and clear the picture to win."
     },
     {
       "name": "game_untangle_name",
@@ -2257,30 +1889,6 @@
       "value": "Drag around obstacles, pursuers and shells. The turret targets the nearest enemy. Cover blocks shells from both sides: reposition for a clear shot or protection. Clear all enemies to win."
     },
     {
-      "name": "fortress_firepower",
-      "value": "Firepower %1$d · Coins %2$d"
-    },
-    {
-      "name": "fortress_max",
-      "value": "Firepower at maximum"
-    },
-    {
-      "name": "fortress_wall_health",
-      "value": "Wall health %d / 100"
-    },
-    {
-      "name": "game_fortress_name",
-      "value": "Fortress Cannon"
-    },
-    {
-      "name": "game_fortress_desc",
-      "value": "Tap near an enemy to fire a shell with splash damage"
-    },
-    {
-      "name": "game_fortress_rules",
-      "value": "Tap near an enemy to fire a shell with splash damage. Defeated enemies award coins; spend twenty to upgrade firepower. Defeat the army to win. The castle falling to zero health loses."
-    },
-    {
       "name": "survival_points_cost",
       "value": "Points %d · Upgrades cost 20"
     },
@@ -2309,42 +1917,6 @@
       "value": "Drag to dodge enemies while your weapon fires automatically. Watch for tougher enemies closing in from the sides. Spend points from defeated enemies on damage, fire rate or healing. Clear the wave to win. Losing all health ends the run."
     },
     {
-      "name": "game_backpack_name",
-      "value": "Backpack Battle"
-    },
-    {
-      "name": "game_backpack_desc",
-      "value": "Choose a sword, shield, potion or boots and place it in the four-by-four backpack"
-    },
-    {
-      "name": "game_backpack_rules",
-      "value": "Choose a sword, shield, potion or boots and place it in the four-by-four backpack. Items have different sizes and costs. Fight five rounds: swords add attack, shields reduce damage, potions heal and boots add speed. Zero health loses. Undo is available."
-    },
-    {
-      "name": "game_billiards_name",
-      "value": "Pocket Billiards"
-    },
-    {
-      "name": "game_billiards_desc",
-      "value": "Tap a direction to strike the cue ball"
-    },
-    {
-      "name": "game_billiards_rules",
-      "value": "Tap a direction to strike the cue ball. Balls transfer momentum in collisions and bounce off cushions. Pocket all five colored balls to win. Four cue-ball scratches lose. Wait for all balls to stop before another shot."
-    },
-    {
-      "name": "game_penalty_name",
-      "value": "Penalty Kicks"
-    },
-    {
-      "name": "game_penalty_desc",
-      "value": "Start, watch the moving keeper and tap a target inside the goal to shoot"
-    },
-    {
-      "name": "game_penalty_rules",
-      "value": "Start, watch the moving keeper and tap a target inside the goal to shoot. Cross the line clear of the keeper to score. Make five goals within eight attempts to win."
-    },
-    {
       "name": "pingpong_control_band",
       "value": "↔ Slide to move the blue paddle"
     },
@@ -2359,30 +1931,6 @@
     {
       "name": "game_pingpong_rules",
       "value": "Start and drag the lower paddle to return the ball. Passing the opponent baseline scores; passing your baseline gives the opponent a point. First to seven wins. Off-center hits change the return angle."
-    },
-    {
-      "name": "game_bowling_name",
-      "value": "Bowling Lane"
-    },
-    {
-      "name": "game_bowling_desc",
-      "value": "Tap toward the pins to bowl"
-    },
-    {
-      "name": "game_bowling_rules",
-      "value": "Tap toward the pins to bowl. Hits can knock down neighboring pins. The ball resets after leaving the lane. Knock down the target within three rolls; hard mode requires all ten pins."
-    },
-    {
-      "name": "game_golf_name",
-      "value": "Mini Golf"
-    },
-    {
-      "name": "game_golf_desc",
-      "value": "Tap a direction to putt; farther targets produce stronger shots"
-    },
-    {
-      "name": "game_golf_rules",
-      "value": "Tap a direction to putt; farther targets produce stronger shots. The ball slows and bounces off walls. Navigate the barriers and enter the green cup at low speed. You have twenty strokes."
     },
     {
       "name": "game_drift_name",
@@ -2425,66 +1973,6 @@
       "value": "Start and drag your mallet in the lower half to strike the puck. Send it through the opponent's central goal to score. Your goal concedes a point. First to five wins; side walls rebound the puck."
     },
     {
-      "name": "game_tug_name",
-      "value": "Two Player Tug"
-    },
-    {
-      "name": "game_tug_desc",
-      "value": "Two players tap their own buttons to pull the marker"
-    },
-    {
-      "name": "game_tug_rules",
-      "value": "Two players tap their own buttons to pull the marker. Blue wins at one hundred; red wins at zero. Play together on one device."
-    },
-    {
-      "name": "game_dots_name",
-      "value": "Dots and Boxes"
-    },
-    {
-      "name": "game_dots_desc",
-      "value": "Take turns drawing edges between neighboring dots"
-    },
-    {
-      "name": "game_dots_rules",
-      "value": "Take turns drawing edges between neighboring dots. Completing a box claims it and grants another turn. When every box is claimed, the player with more boxes wins."
-    },
-    {
-      "name": "game_doudizhu_name",
-      "value": "Landlord Cards"
-    },
-    {
-      "name": "game_doudizhu_desc",
-      "value": "A single offline round with you as landlord against two computer farmers"
-    },
-    {
-      "name": "game_doudizhu_rules",
-      "value": "A single offline round with you as landlord against two computer farmers. Play singles, pairs, triples with attachments, straights, pair runs, airplanes, four-with-two, bombs and the joker rocket. Select cards and play a stronger matching pattern, or use a bomb. Empty your hand first to win."
-    },
-    {
-      "name": "game_guandan_name",
-      "value": "Team Climbing"
-    },
-    {
-      "name": "game_guandan_desc",
-      "value": "A single offline four-player partnership round"
-    },
-    {
-      "name": "game_guandan_rules",
-      "value": "A single offline four-player partnership round. You partner with player three; twos are fixed level cards, with no tribute or multi-round leveling. Heart twos are wild. Play singles, pairs, triples, full houses, five-card straights, three-pair runs, two-triple runs, bombs, straight flushes and four jokers. Partners inherit a finished teammate's lead. The first finisher's team wins."
-    },
-    {
-      "name": "game_mahjong_name",
-      "value": "Four Player Mahjong"
-    },
-    {
-      "name": "game_mahjong_desc",
-      "value": "Offline four-player mahjong with 136 tiles and no flowers or scoring multipliers"
-    },
-    {
-      "name": "game_mahjong_rules",
-      "value": "Offline four-player mahjong with 136 tiles and no flowers or scoring multipliers. Tap a tile twice to discard. Chow the previous player, pong, or declare open and closed kongs with replacement draws. Four melds and a pair, or seven pairs, wins. An exhausted wall draws the game."
-    },
-    {
       "name": "xiangqi_chu_river",
       "value": "Chu River"
     },
@@ -2519,18 +2007,6 @@
     {
       "name": "game_chess_rules",
       "value": "Play white against the computer. Select a piece and a highlighted move. Castling, en passant and promotion are supported; choose queen, rook, bishop or knight before promotion. Your king must remain safe. Checkmate wins. Stalemate, three repetitions, fifty moves without a pawn move or capture, or basic insufficient material draw automatically."
-    },
-    {
-      "name": "game_ludo_name",
-      "value": "Flight Race"
-    },
-    {
-      "name": "game_ludo_desc",
-      "value": "Race four blue planes against three computer players"
-    },
-    {
-      "name": "game_ludo_rules",
-      "value": "Race four blue planes against three computer players. Roll six to launch and play again. Matching outer squares jump four steps; landing on an opponent sends it home. Overshooting the finish bounces back. Finish all four planes first to win."
     },
     {
       "name": "spider_sets_done",
@@ -2577,42 +2053,6 @@
       "value": "Move 52 cards between eight columns in alternating colors and descending ranks. Four free cells hold single cards. Empty cells and columns determine the maximum movable sequence. Build four foundations by suit from ace to king to win."
     },
     {
-      "name": "game_onestroke_name",
-      "value": "One Stroke"
-    },
-    {
-      "name": "game_onestroke_desc",
-      "value": "Choose a starting node and follow connected nodes in one continuous trail"
-    },
-    {
-      "name": "game_onestroke_rules",
-      "value": "Choose a starting node and follow connected nodes in one continuous trail. Traverse every edge exactly once; revisiting a node is allowed. Complete all edges to win. Undo if you reach a dead end."
-    },
-    {
-      "name": "game_hiddenobjects_name",
-      "value": "Hidden Objects"
-    },
-    {
-      "name": "game_hiddenobjects_desc",
-      "value": "Study the target objects and find one of each in the scene"
-    },
-    {
-      "name": "game_hiddenobjects_rules",
-      "value": "Study the target objects and find one of each in the scene. Any instance of the matching symbol counts. Find six types to win. Three incorrect taps lose; repeated finds do not score."
-    },
-    {
-      "name": "game_linerescue_name",
-      "value": "Draw to Rescue"
-    },
-    {
-      "name": "game_linerescue_desc",
-      "value": "Draw a fixed barrier by dragging, then start"
-    },
-    {
-      "name": "game_linerescue_rules",
-      "value": "Draw a fixed barrier by dragging, then start. The line blocks bees pursuing the dog; the total drawing length is limited to 650 units. Protect the dog for ten seconds to win. Bee contact loses. Clear and redraw before starting."
-    },
-    {
       "name": "picture_reference_grid",
       "value": "Reference grid"
     },
@@ -2627,30 +2067,6 @@
     {
       "name": "game_picturepuzzle_rules",
       "value": "Use the reference image and swap any two pieces to restore it. New rounds choose one of four pictures. Levels change the number of pieces; each picture and level has a separate record."
-    },
-    {
-      "name": "game_idiom_name",
-      "value": "Idiom Fill"
-    },
-    {
-      "name": "game_idiom_desc",
-      "value": "Complete the missing character in a four-character Chinese idiom from four choices"
-    },
-    {
-      "name": "game_idiom_rules",
-      "value": "Complete the missing character in a four-character Chinese idiom from four choices. Answer eight questions to win. Three mistakes end the game. Normal and hard modes vary the blank position."
-    },
-    {
-      "name": "game_wordtower_name",
-      "value": "Word Towers"
-    },
-    {
-      "name": "game_wordtower_desc",
-      "value": "Choose wood, fire, water or metal and spend six coins to build in an empty slot"
-    },
-    {
-      "name": "game_wordtower_rules",
-      "value": "Choose wood, fire, water or metal and spend six coins to build in an empty slot. Select three matching basic character towers to merge them into a stronger triple-character tower. Start defending; towers fire automatically and coins accrue over time. Clear every wave to win; zero defense health loses."
     },
     {
       "name": "game_beatjump_name",
@@ -2675,30 +2091,6 @@
     {
       "name": "game_melody_rules",
       "value": "Play, listen to and observe the four pitches, then tap the keys in the same order. Each successful round adds one note. Complete five rounds to win. Replay the current melody when needed; three mistakes end the game."
-    },
-    {
-      "name": "game_farm_name",
-      "value": "Mini Farm"
-    },
-    {
-      "name": "game_farm_desc",
-      "value": "Choose a planting, watering or harvesting tool, then tap a plot"
-    },
-    {
-      "name": "game_farm_rules",
-      "value": "Choose a planting, watering or harvesting tool, then tap a plot. Seeds cost two coins. Watered plants mature the next day; unwatered seeds wither. A harvest earns five coins. Complete twelve harvests to win."
-    },
-    {
-      "name": "game_decorate_name",
-      "value": "Room Decorator"
-    },
-    {
-      "name": "game_decorate_desc",
-      "value": "Decorate a five-by-five room with a sofa, table, plants and lamp, each with a different footprint and price"
-    },
-    {
-      "name": "game_decorate_rules",
-      "value": "Decorate a five-by-five room with a sofa, table, plants and lamp, each with a different footprint and price. With twenty coins, place a sofa, two plants, a lamp and a table beside the sofa to win. Sell removes furniture and refunds its cost."
     },
     {
       "name": "fishing_summary",
@@ -2733,20 +2125,8 @@
       "value": "Try again"
     },
     {
-      "name": "art_ludo_token",
-      "value": "Player %d, plane %d"
-    },
-    {
       "name": "expansion_rearrange",
       "value": "Rearrange and hint"
-    },
-    {
-      "name": "expansion_next_tile",
-      "value": "Next block"
-    },
-    {
-      "name": "expansion_drop_column",
-      "value": "Drop in column %d"
     },
     {
       "name": "expansion_mahjong_tile",
@@ -2769,26 +2149,6 @@
       "value": "Waiting slots are full. Undo and change the dispatch order."
     },
     {
-      "name": "expansion_unwind_column",
-      "value": "Wind yarn from column %d"
-    },
-    {
-      "name": "expansion_choose_reel",
-      "value": "Choose a reel, then collect the outlined yarn at the top of a column."
-    },
-    {
-      "name": "expansion_reel",
-      "value": "Reel %d"
-    },
-    {
-      "name": "expansion_capacity",
-      "value": "%d / %d"
-    },
-    {
-      "name": "expansion_choose_pump",
-      "value": "Choose a nozzle, then tap matching sand"
-    },
-    {
       "name": "expansion_crossings",
       "value": "Intersections left %d"
     },
@@ -2798,11 +2158,7 @@
     },
     {
       "name": "module_desc",
-      "value": "LittleGames - 60 single-player games across six categories"
-    },
-    {
-      "name": "app_splash_subtitle",
-      "value": "60 single-player mini-games. Pick one and play."
+      "value": "PocketJoy - 60 single-player games across six categories"
     },
     {
       "name": "settings_about_tagline",
@@ -2815,10 +2171,6 @@
     {
       "name": "expansion_remaining",
       "value": "Remaining %d · Moves %d"
-    },
-    {
-      "name": "expansion_billiards_fouls",
-      "value": "Fouls %d / %d"
     },
     {
       "name": "expansion_errors",
@@ -2845,10 +2197,6 @@
       "value": "Tap to start"
     },
     {
-      "name": "expansion_resume",
-      "value": "Resume"
-    },
-    {
       "name": "expansion_paused",
       "value": "Paused"
     },
@@ -2873,10 +2221,6 @@
       "value": "Piece %d"
     },
     {
-      "name": "expansion_stack",
-      "value": "Stack %d, symbol %d, depth %d"
-    },
-    {
       "name": "expansion_tube",
       "value": "Tube %d, bottom to top: %s"
     },
@@ -2893,24 +2237,12 @@
       "value": "Empty"
     },
     {
-      "name": "expansion_selected",
-      "value": "Selected"
-    },
-    {
       "name": "expansion_cell",
       "value": "Row %d, column %d: %s"
     },
     {
-      "name": "expansion_blocked",
-      "value": "Blocked. Try another position."
-    },
-    {
       "name": "expansion_full",
       "value": "All temporary holes are full. Undo to change the removal order."
-    },
-    {
-      "name": "expansion_finished",
-      "value": "Game over"
     },
     {
       "name": "expansion_controls_hint",
@@ -2925,36 +2257,12 @@
       "value": "Right"
     },
     {
-      "name": "expansion_move",
-      "value": "Move: %s"
-    },
-    {
       "name": "expansion_time",
       "value": "Time left: %d s"
     },
     {
       "name": "expansion_progress",
       "value": "Progress %d / %d"
-    },
-    {
-      "name": "expansion_reference",
-      "value": "Reference"
-    },
-    {
-      "name": "expansion_changed",
-      "value": "Find differences"
-    },
-    {
-      "name": "expansion_coins",
-      "value": "Coins %d · Door %d"
-    },
-    {
-      "name": "expansion_tower",
-      "value": "Tower %d: build or upgrade"
-    },
-    {
-      "name": "expansion_repair",
-      "value": "Repair door (25 coins)"
     },
     {
       "name": "expansion_stock",
@@ -2965,48 +2273,8 @@
       "value": "Foundation"
     },
     {
-      "name": "expansion_clear",
-      "value": "Clear selection"
-    },
-    {
-      "name": "expansion_check",
-      "value": "Check combination"
-    },
-    {
-      "name": "expansion_character",
-      "value": "Target character: %s"
-    },
-    {
       "name": "expansion_key",
       "value": "Lane %d"
-    },
-    {
-      "name": "expansion_food_0",
-      "value": "Rice ball"
-    },
-    {
-      "name": "expansion_food_1",
-      "value": "Noodles"
-    },
-    {
-      "name": "expansion_food_2",
-      "value": "Skewers"
-    },
-    {
-      "name": "expansion_food_stock",
-      "value": "Ready %d"
-    },
-    {
-      "name": "expansion_customer",
-      "value": "Customer %d · %d s left"
-    },
-    {
-      "name": "expansion_money",
-      "value": "Coins %d"
-    },
-    {
-      "name": "expansion_cooking",
-      "value": "Cooking"
     },
     {
       "name": "expansion_color_1",
@@ -3033,34 +2301,6 @@
       "value": "Cyan"
     },
     {
-      "name": "expansion_penalty_score",
-      "value": "Shots %d / 8 · Goals %d / 5"
-    },
-    {
-      "name": "expansion_fortress_coins",
-      "value": "Coins %d"
-    },
-    {
-      "name": "expansion_pack_sword",
-      "value": "Sword: 2 × 1 · 3 coins · Adds attack"
-    },
-    {
-      "name": "expansion_pack_shield",
-      "value": "Shield: 1 × 2 · 3 coins · Reduces damage"
-    },
-    {
-      "name": "expansion_pack_potion",
-      "value": "Potion: 2 × 2 · 4 coins · Heals each round"
-    },
-    {
-      "name": "expansion_pack_boots",
-      "value": "Boots: 1 × 1 · 2 coins · Adds attack speed"
-    },
-    {
-      "name": "expansion_tower_cost",
-      "value": "Each tower costs 6 coins"
-    },
-    {
       "name": "expansion_audio_retry",
       "value": "Notes failed to load. Tap to retry"
     },
@@ -3069,16 +2309,8 @@
       "value": "Moves %d"
     },
     {
-      "name": "expansion_clear_line",
-      "value": "Clear drawing"
-    },
-    {
       "name": "expansion_beat_time",
       "value": "Beat in %d ms"
-    },
-    {
-      "name": "expansion_find_objects",
-      "value": "Find one of each object shown below"
     },
     {
       "name": "expansion_listen",
@@ -3097,62 +2329,6 @@
       "value": "Preparing notes"
     },
     {
-      "name": "expansion_plant",
-      "value": "Plant (2 coins)"
-    },
-    {
-      "name": "expansion_water",
-      "value": "Water"
-    },
-    {
-      "name": "expansion_harvest",
-      "value": "Harvest (5 coins)"
-    },
-    {
-      "name": "expansion_day",
-      "value": "Day %d"
-    },
-    {
-      "name": "expansion_next_day",
-      "value": "Next day"
-    },
-    {
-      "name": "expansion_sofa",
-      "value": "Sofa (6)"
-    },
-    {
-      "name": "expansion_table",
-      "value": "Table (3)"
-    },
-    {
-      "name": "expansion_room_plant",
-      "value": "Plant (3)"
-    },
-    {
-      "name": "expansion_lamp",
-      "value": "Lamp (2)"
-    },
-    {
-      "name": "expansion_sell",
-      "value": "Sell / remove"
-    },
-    {
-      "name": "expansion_room_quest_0",
-      "value": "Place a sofa"
-    },
-    {
-      "name": "expansion_room_quest_1",
-      "value": "Place two plants"
-    },
-    {
-      "name": "expansion_room_quest_2",
-      "value": "Place a lamp"
-    },
-    {
-      "name": "expansion_room_quest_3",
-      "value": "Put a table beside the sofa"
-    },
-    {
       "name": "expansion_cast_hint",
       "value": "Cast and wait for a bite"
     },
@@ -3169,10 +2345,6 @@
       "value": "Keep tension between 5 and 95"
     },
     {
-      "name": "expansion_tension",
-      "value": "Line tension %d"
-    },
-    {
       "name": "expansion_reel_hold",
       "value": "Hold to reel; release to ease"
     },
@@ -3185,84 +2357,12 @@
       "value": "Set hook"
     },
     {
-      "name": "expansion_hand_count",
-      "value": "Player %d: %d cards"
-    },
-    {
-      "name": "expansion_landlord",
-      "value": "You are the landlord; the two computer players are farmers"
-    },
-    {
-      "name": "expansion_guandan_team",
-      "value": "You partner with player 3 · Level card: 2"
-    },
-    {
-      "name": "expansion_last_play",
-      "value": "Last play"
-    },
-    {
-      "name": "expansion_play_cards",
-      "value": "Play cards"
-    },
-    {
-      "name": "expansion_pass",
-      "value": "Pass"
-    },
-    {
-      "name": "expansion_hint",
-      "value": "Hint"
-    },
-    {
-      "name": "expansion_board_opponent",
-      "value": "You play the lower side; the computer plays the upper side"
-    },
-    {
       "name": "expansion_promotion",
       "value": "Promote a pawn to:"
     },
     {
-      "name": "expansion_wall",
-      "value": "Wall: %d tiles left"
-    },
-    {
-      "name": "expansion_discard",
-      "value": "Latest discard: %s"
-    },
-    {
-      "name": "expansion_mahjong_win",
-      "value": "Win"
-    },
-    {
-      "name": "expansion_pong",
-      "value": "Pong"
-    },
-    {
-      "name": "expansion_chi",
-      "value": "Chow %d"
-    },
-    {
-      "name": "expansion_kong",
-      "value": "Open kong"
-    },
-    {
-      "name": "expansion_closed_kong",
-      "value": "Closed kong"
-    },
-    {
-      "name": "expansion_die",
-      "value": "Die: %d"
-    },
-    {
-      "name": "expansion_roll",
-      "value": "Roll die"
-    },
-    {
       "name": "expansion_draw_game",
       "value": "Draw"
-    },
-    {
-      "name": "expansion_player_wins",
-      "value": "Player %d wins"
     },
     {
       "name": "expansion_jump",
@@ -3281,10 +2381,6 @@
       "value": "Flap"
     },
     {
-      "name": "expansion_upgrade",
-      "value": "Upgrade (20 coins)"
-    },
-    {
       "name": "expansion_drift",
       "value": "Reverse drift"
     },
@@ -3297,36 +2393,12 @@
       "value": "Accelerate"
     },
     {
-      "name": "expansion_fight",
-      "value": "Fight"
-    },
-    {
-      "name": "expansion_pack_stats",
-      "value": "Coins %d · Health %d · Rounds %d / %d"
-    },
-    {
-      "name": "expansion_player",
-      "value": "Player %d"
-    },
-    {
-      "name": "expansion_turn",
-      "value": "Player %d to move"
-    },
-    {
       "name": "expansion_health",
       "value": "Health %d"
     },
     {
       "name": "expansion_match_score",
       "value": "You %d · Opponent %d"
-    },
-    {
-      "name": "expansion_strokes",
-      "value": "Strokes %d / %d"
-    },
-    {
-      "name": "expansion_tug_position",
-      "value": "Rope position %d"
     },
     {
       "name": "game_settings_title",
@@ -3366,7 +2438,7 @@
     },
     {
       "name": "game_tetris_rules",
-      "value": "Move pieces with the left and right buttons, rotate them with the rotate button, and use Drop to land immediately. Complete horizontal rows to clear them and score. The game ends when pieces reach the top. Adjust difficulty, pause or restart in settings."
+      "value": "Move falling blocks left or right, rotate clockwise or counter-clockwise, hold a piece, soft-drop, or hard-drop to lock. Complete horizontal rows to clear them and score. The round ends when blocks reach the top. Adjust difficulty, pause, or restart in settings."
     },
     {
       "name": "game_2048_rules",
@@ -3374,7 +2446,7 @@
     },
     {
       "name": "game_whackmole_rules",
-      "value": "Every level lasts 30 seconds. Hit moles for points; empty holes cost points. Faster appearances make higher levels harder. Each level keeps its own best score."
+      "value": "Every level lasts 30 seconds. Tap popping meadow sprites for points; tapping empty burrows costs points. Higher levels speed up appearances. Each level keeps its own best score."
     },
     {
       "name": "game_minesweeper_rules",
@@ -3399,10 +2471,6 @@
     {
       "name": "game_memorycard_rules",
       "value": "Flip two cards at a time. Matching cards stay face up; different cards turn back over. Remember the positions and find every pair, using as few attempts as possible. Adjust difficulty or restart in settings."
-    },
-    {
-      "name": "game_jumpjump_rules",
-      "value": "Press and hold to charge, then release to jump to the next platform. Holding longer makes the jump travel farther. Land on a platform to score; missing ends the game. Change difficulty or restart in settings."
     },
     {
       "name": "game_brickbreaker_rules",
@@ -3445,134 +2513,6 @@
       "value": "Sound is off. Watch the highlighted keys and repeat the sequence."
     },
     {
-      "name": "lan_title",
-      "value": "LAN multiplayer"
-    },
-    {
-      "name": "lan_description",
-      "value": "Connect both devices to the same Wi-Fi and open the same game. With a hotspot, create the room on the device connected to it. Share the room’s IPv4 address with your opponent."
-    },
-    {
-      "name": "lan_collapse",
-      "value": "Hide"
-    },
-    {
-      "name": "lan_host",
-      "value": "Create room"
-    },
-    {
-      "name": "lan_join",
-      "value": "Join"
-    },
-    {
-      "name": "lan_address_label",
-      "value": "Host IPv4 address"
-    },
-    {
-      "name": "lan_address_placeholder",
-      "value": "For example, 192.168.1.10"
-    },
-    {
-      "name": "lan_hosting",
-      "value": "Waiting for an opponent"
-    },
-    {
-      "name": "lan_hosting_hint",
-      "value": "Ask your opponent to open the same game and join using any address below."
-    },
-    {
-      "name": "lan_connecting",
-      "value": "Connecting…"
-    },
-    {
-      "name": "lan_connected_player",
-      "value": "Connected · You are player %1$d"
-    },
-    {
-      "name": "lan_connected_hint",
-      "value": "Play your own side. Both devices share the current game."
-    },
-    {
-      "name": "lan_pending",
-      "value": "Syncing the turn…"
-    },
-    {
-      "name": "lan_cancel",
-      "value": "Cancel"
-    },
-    {
-      "name": "lan_leave",
-      "value": "Leave room"
-    },
-    {
-      "name": "lan_back_local",
-      "value": "Same device"
-    },
-    {
-      "name": "lan_disconnected",
-      "value": "Disconnected"
-    },
-    {
-      "name": "lan_disconnected_hint",
-      "value": "Create or join a room again, or return to two players on one device."
-    },
-    {
-      "name": "lan_error",
-      "value": "Connection failed"
-    },
-    {
-      "name": "lan_error_invalid_address",
-      "value": "Enter a valid IPv4 address, such as 192.168.1.10."
-    },
-    {
-      "name": "lan_error_network",
-      "value": "Check that both devices are on the same local network and the host is still waiting, then try again."
-    },
-    {
-      "name": "lan_error_mismatch",
-      "value": "The games or versions differ. Open the same game and update both apps to the same version."
-    },
-    {
-      "name": "lan_error_protocol",
-      "value": "Unexpected multiplayer data was received and the connection was closed. Create or join a room again."
-    },
-    {
-      "name": "lan_error_background",
-      "value": "The app entered the background and multiplayer ended. Create or join a room again."
-    },
-    {
-      "name": "lan_error_no_address",
-      "value": "No local IPv4 address was found. Connect to Wi-Fi. With a hotspot, create the room on the device connected to it."
-    },
-    {
-      "name": "lan_error_busy",
-      "value": "This room already has an opponent. Join another room."
-    },
-    {
-      "name": "lan_restart_request",
-      "value": "Request rematch"
-    },
-    {
-      "name": "lan_restart_waiting",
-      "value": "Rematch requested. Waiting for your opponent."
-    },
-    {
-      "name": "lan_restart_requested",
-      "value": "Your opponent wants a rematch."
-    },
-    {
-      "name": "lan_restart_accept",
-      "value": "Accept rematch"
-    },
-    {
-      "name": "lan_replay_wait",
-      "value": "Waiting for opponent"
-    },
-    {
-      "name": "lan_permission_reason",
-      "value": "Used to create or join a game room on the same Wi-Fi or hotspot."
-    },
-    {
       "name": "computer_mode",
       "value": "Play against computers"
     },
@@ -3585,44 +2525,12 @@
       "value": "Your turn"
     },
     {
-      "name": "computer_mahjong_reaction",
-      "value": "Choose a claim, win, or pass"
-    },
-    {
-      "name": "computer_doudizhu",
-      "value": "You are the landlord. Two computer farmers play against you."
-    },
-    {
-      "name": "computer_guandan",
-      "value": "You partner with computer 3 against computers 2 and 4."
-    },
-    {
-      "name": "computer_mahjong",
-      "value": "You control player 1. The other three seats are computers."
-    },
-    {
       "name": "computer_xiangqi",
       "value": "You play red. The computer plays black."
     },
     {
       "name": "computer_chess",
       "value": "You play white. The computer plays black."
-    },
-    {
-      "name": "computer_ludo",
-      "value": "You control the four planes of player 1. The other three teams are computers."
-    },
-    {
-      "name": "computer_hand_count",
-      "value": "Computer %d: %d cards"
-    },
-    {
-      "name": "computer_last_play",
-      "value": "Computer %d played"
-    },
-    {
-      "name": "computer_your_last_play",
-      "value": "You played"
     },
     {
       "name": "settings_sound_volume",
@@ -3734,15 +2642,11 @@
     },
     {
       "name": "game_whackmole_brief",
-      "value": "Tap the popping moles"
+      "value": "Tap popping meadow sprites"
     },
     {
       "name": "game_minesweeper_brief",
       "value": "Find and flag the mines"
-    },
-    {
-      "name": "game_jumpjump_brief",
-      "value": "Charge and jump across"
     },
     {
       "name": "game_brickbreaker_brief",
@@ -3825,10 +2729,6 @@
       "value": "Recall the right order"
     },
     {
-      "name": "game_missing_brief",
-      "value": "Recall the missing number"
-    },
-    {
       "name": "game_reaction_brief",
       "value": "Wait for the signal"
     },
@@ -3881,28 +2781,12 @@
       "value": "Push crates to the goals"
     },
     {
-      "name": "game_pipes_brief",
-      "value": "Rotate and join the pipes"
-    },
-    {
-      "name": "game_roomdefense_brief",
-      "value": "Defend your room"
-    },
-    {
-      "name": "game_basketball_brief",
-      "value": "Aim for the basket"
-    },
-    {
       "name": "game_solitaire_brief",
       "value": "Build alternating runs"
     },
     {
       "name": "game_rhythm_brief",
       "value": "Tap along to the beat"
-    },
-    {
-      "name": "game_restaurant_brief",
-      "value": "Prepare each food order"
     },
     {
       "name": "game_linktiles_brief",
@@ -3917,20 +2801,8 @@
       "value": "Tap groups of blocks"
     },
     {
-      "name": "game_slotpair_brief",
-      "value": "Collect tiles in pairs"
-    },
-    {
       "name": "game_buscolor_brief",
       "value": "Match riders to buses"
-    },
-    {
-      "name": "game_yarn_brief",
-      "value": "Collect matching yarn"
-    },
-    {
-      "name": "game_sand_brief",
-      "value": "Collect matching sand"
     },
     {
       "name": "game_untangle_brief",
@@ -3965,28 +2837,12 @@
       "value": "Aim at enemy tanks"
     },
     {
-      "name": "game_fortress_brief",
-      "value": "Defend your fortress"
-    },
-    {
       "name": "game_survival_brief",
       "value": "Dodge waves of enemies"
     },
     {
-      "name": "game_billiards_brief",
-      "value": "Aim and pocket the balls"
-    },
-    {
-      "name": "game_penalty_brief",
-      "value": "Aim and score a goal"
-    },
-    {
       "name": "game_pingpong_brief",
       "value": "Move and return"
-    },
-    {
-      "name": "game_bowling_brief",
-      "value": "Roll to knock down pins"
     },
     {
       "name": "game_drift_brief",
@@ -4015,10 +2871,6 @@
     {
       "name": "game_freecell_brief",
       "value": "Use free cells to sort"
-    },
-    {
-      "name": "game_linerescue_brief",
-      "value": "Draw to protect the dog"
     },
     {
       "name": "game_picturepuzzle_brief",
@@ -4129,10 +2981,6 @@
       "value": "Time %s s · Best %s s"
     },
     {
-      "name": "record_mode_score",
-      "value": "Best at this level: %d"
-    },
-    {
       "name": "nonogram_fill",
       "value": "Fill"
     },
@@ -4141,32 +2989,8 @@
       "value": "Mark empty"
     },
     {
-      "name": "nonogram_logic",
-      "value": "Puzzle checked with row and column deduction"
-    },
-    {
       "name": "hanoi_goal",
       "value": "Target peg %d · Minimum %d moves"
-    },
-    {
-      "name": "replay_image",
-      "value": "Picture %d"
-    },
-    {
-      "name": "survival_upgrade",
-      "value": "Upgrade points: %d"
-    },
-    {
-      "name": "survival_power",
-      "value": "Attack +1 (20)"
-    },
-    {
-      "name": "survival_rate",
-      "value": "Fire rate (20)"
-    },
-    {
-      "name": "survival_heal",
-      "value": "Heal (20)"
     },
     {
       "name": "fishing_species_1",
@@ -4191,10 +3015,6 @@
     {
       "name": "fishing_species_6",
       "value": "Skipper: reel in short bursts"
-    },
-    {
-      "name": "fishing_log",
-      "value": "Fish species caught this round: %d"
     },
     {
       "name": "sudoku_rating_0",
@@ -4347,6 +3167,342 @@
     {
       "name": "mahjongsolitaire_stuck",
       "value": "The remaining tiles block each other. Reshuffling cannot open a pair."
+    },
+    {
+      "name": "hillclimb_fuel",
+      "value": "Fuel %d%%"
+    },
+    {
+      "name": "sudoku_undo",
+      "value": "Undo"
+    },
+    {
+      "name": "sudoku_notes",
+      "value": "Notes"
+    },
+    {
+      "name": "sudoku_hint_fill",
+      "value": "Hint"
+    },
+    {
+      "name": "tetris_hold",
+      "value": "Hold"
+    },
+    {
+      "name": "tetris_soft_drop",
+      "value": "Soft Drop"
+    },
+    {
+      "name": "tetris_rotate_ccw",
+      "value": "Rotate CCW"
+    },
+    {
+      "name": "game2048_milestone_title",
+      "value": "2048 Reached!"
+    },
+    {
+      "name": "game2048_milestone_desc",
+      "value": "Congratulations on reaching 2048! Keep chasing a higher score or start fresh?"
+    },
+    {
+      "name": "game2048_keep_playing",
+      "value": "Keep Playing"
+    },
+    {
+      "name": "chess_in_check",
+      "value": "Check!"
+    },
+    {
+      "name": "home_favorites",
+      "value": "Favorites"
+    },
+    {
+      "name": "cat_favorites",
+      "value": "Favorites"
+    },
+    {
+      "name": "favorite_add_a11y",
+      "value": "Add to favorites"
+    },
+    {
+      "name": "favorite_remove_a11y",
+      "value": "Remove from favorites"
+    },
+    {
+      "name": "profile_stat_streak",
+      "value": "Daily Streak"
+    },
+    {
+      "name": "profile_streak_days",
+      "value": "%d d"
+    },
+    {
+      "name": "profile_achievements_title",
+      "value": "Achievements"
+    },
+    {
+      "name": "profile_achievements_progress",
+      "value": "%d/%d unlocked"
+    },
+    {
+      "name": "ach_first_play_title",
+      "value": "First Launch"
+    },
+    {
+      "name": "ach_first_play_desc",
+      "value": "Start your very first round"
+    },
+    {
+      "name": "ach_explorer_10_title",
+      "value": "Explorer"
+    },
+    {
+      "name": "ach_explorer_10_desc",
+      "value": "Play 10 different games"
+    },
+    {
+      "name": "ach_collector_30_title",
+      "value": "Halfway There"
+    },
+    {
+      "name": "ach_collector_30_desc",
+      "value": "Play half of the collection"
+    },
+    {
+      "name": "ach_master_60_title",
+      "value": "Completionist"
+    },
+    {
+      "name": "ach_master_60_desc",
+      "value": "Play every game in the box"
+    },
+    {
+      "name": "ach_starts_50_title",
+      "value": "Regular Player"
+    },
+    {
+      "name": "ach_starts_50_desc",
+      "value": "Start 50 rounds in total"
+    },
+    {
+      "name": "ach_hour_player_title",
+      "value": "Dedicated Hour"
+    },
+    {
+      "name": "ach_hour_player_desc",
+      "value": "Play for 1 hour total"
+    },
+    {
+      "name": "ach_streak_3_title",
+      "value": "3-Day Streak"
+    },
+    {
+      "name": "ach_streak_3_desc",
+      "value": "Play 3 days in a row"
+    },
+    {
+      "name": "ach_streak_7_title",
+      "value": "7-Day Streak"
+    },
+    {
+      "name": "ach_streak_7_desc",
+      "value": "Play 7 days in a row"
+    },
+    {
+      "name": "mode_minesweeper_easy",
+      "value": "Easy 9x9"
+    },
+    {
+      "name": "mode_minesweeper_normal",
+      "value": "Normal 12x12"
+    },
+    {
+      "name": "mode_minesweeper_hard",
+      "value": "Hard 16x16"
+    },
+    {
+      "name": "mode_spider_rules",
+      "value": "Suit Mode"
+    },
+    {
+      "name": "mode_spider_easy",
+      "value": "1 Suit"
+    },
+    {
+      "name": "mode_spider_normal",
+      "value": "2 Suits"
+    },
+    {
+      "name": "mode_spider_hard",
+      "value": "4 Suits"
+    },
+    {
+      "name": "card_auto_complete",
+      "value": "Auto-Complete"
+    },
+    {
+      "name": "match3_combo",
+      "value": "Combo x%d"
+    },
+    {
+      "name": "match3_hint_action",
+      "value": "Hint"
+    },
+    {
+      "name": "chess_side_first_xiangqi",
+      "value": "First (Red)"
+    },
+    {
+      "name": "chess_side_first_chess",
+      "value": "First (White)"
+    },
+    {
+      "name": "chess_side_second_black",
+      "value": "Second (Black)"
+    },
+    {
+      "name": "chess_captured_opponent",
+      "value": "Captured by Opponent"
+    },
+    {
+      "name": "chess_captured_you",
+      "value": "Your Captures"
+    },
+    {
+      "name": "sokoban_campaign_status",
+      "value": "Goals %1$d/%2$d · Push %3$d/%4$d · %5$d moves"
+    },
+    {
+      "name": "sokoban_stars_summary",
+      "value": "Stars %1$d/%2$d"
+    },
+    {
+      "name": "sokoban_result_stars",
+      "value": "%1$s · %2$d moves · Push %3$d/%4$d"
+    },
+    {
+      "name": "daily_challenge_pill_done",
+      "value": "Daily %1$s · Done"
+    },
+    {
+      "name": "daily_challenge_pill_win",
+      "value": "Daily %1$s · Clear to win"
+    },
+    {
+      "name": "daily_challenge_pill_score",
+      "value": "Daily %1$s · Target %2$d"
+    },
+    {
+      "name": "daily_challenge_title",
+      "value": "Daily Challenge"
+    },
+    {
+      "name": "daily_challenge_desc_score",
+      "value": "%1$s · Reach %2$d pts"
+    },
+    {
+      "name": "daily_challenge_desc_win",
+      "value": "%1$s · Clear today's board"
+    },
+    {
+      "name": "daily_challenge_streak_label",
+      "value": "%d-day streak"
+    },
+    {
+      "name": "daily_challenge_done",
+      "value": "Done"
+    },
+    {
+      "name": "daily_challenge_play",
+      "value": "Play"
+    },
+    {
+      "name": "daily_calendar_title",
+      "value": "Challenge Calendar %1$d-%2$d"
+    },
+    {
+      "name": "daily_calendar_progress",
+      "value": "%1$d done this month · %2$d-day streak"
+    },
+    {
+      "name": "daily_medal_gold",
+      "value": "Gold"
+    },
+    {
+      "name": "daily_medal_silver",
+      "value": "Silver"
+    },
+    {
+      "name": "daily_medal_bronze",
+      "value": "Bronze"
+    },
+    {
+      "name": "daily_medal_none",
+      "value": "%d to Bronze"
+    },
+    {
+      "name": "settings_backup",
+      "value": "Backup & Restore"
+    },
+    {
+      "name": "settings_backup_desc",
+      "value": "Export or import saves, scores & settings"
+    },
+    {
+      "name": "settings_backup_sheet_desc",
+      "value": "Backups stay on your device as local JSON files or text."
+    },
+    {
+      "name": "settings_backup_export_file",
+      "value": "Export File"
+    },
+    {
+      "name": "settings_backup_import_file",
+      "value": "Import File"
+    },
+    {
+      "name": "settings_backup_generate_text",
+      "value": "Generate Text"
+    },
+    {
+      "name": "settings_backup_import_text",
+      "value": "Restore Text"
+    },
+    {
+      "name": "settings_backup_placeholder",
+      "value": "Paste JSON backup text or tap Generate Text"
+    },
+    {
+      "name": "settings_backup_export_done",
+      "value": "Backup file exported"
+    },
+    {
+      "name": "settings_backup_export_failed",
+      "value": "Export failed, please try again"
+    },
+    {
+      "name": "settings_backup_text_ready",
+      "value": "Backup text ready to copy"
+    },
+    {
+      "name": "settings_backup_import_confirm_title",
+      "value": "Restore Backup"
+    },
+    {
+      "name": "settings_backup_import_confirm_desc",
+      "value": "Restoring will replace current local scores, saves, and settings. Continue?"
+    },
+    {
+      "name": "settings_backup_import_action",
+      "value": "Restore"
+    },
+    {
+      "name": "settings_backup_import_invalid",
+      "value": "Invalid or corrupted backup file"
+    },
+    {
+      "name": "settings_backup_import_done",
+      "value": "Backup restored"
     }
   ]
 }

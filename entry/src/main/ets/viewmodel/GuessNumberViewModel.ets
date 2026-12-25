@@ -8,6 +8,7 @@ import { GameDifficulty, GameStatus } from '../common/GameConstants';
 import { ContinuationValidation as V } from '../common/GameSessionTransfer';
 import { GameDataManager } from '../model/GameData';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { GuessFeedback, GuessNumberRules } from '../model/game/GuessNumberModel';
 import { RandomSource, RealRandom } from '../model/game/RandomSource';
@@ -54,6 +55,8 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   /** 退出确认弹窗显隐（F2：对局中返回需确认，防误丢尝试进度） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
 
   private rules: GuessNumberRules = new GuessNumberRules();
   private rng: RandomSource;
@@ -70,6 +73,10 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
 
   startGame(): void {
     gameSound.stop(GAME_ID);
+    this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     GameDataManager.recordGameStarted(GAME_ID);
     this.secret = this.rules.generateSecret(this.getSecretLength(), this.rng);
     this.input = '';
@@ -88,7 +95,7 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
   }
 
   pushDigit(d: string): void {
-    if (this.status !== GameStatus.PLAYING || this.isWin ||
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending || this.isWin ||
         this.input.length >= this.getSecretLength()) { return; }
     if (this.input.indexOf(d) >= 0) { return; }
     this.input += d;
@@ -96,12 +103,12 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
   }
 
   deleteDigit(): void {
-    if (this.status !== GameStatus.PLAYING) { return; }
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending) { return; }
     this.input = this.input.substring(0, this.input.length - 1);
   }
 
   submit(): void {
-    if (this.status !== GameStatus.PLAYING ||
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending ||
         this.input.length !== this.getSecretLength() || this.isWin) { return; }
     this.tries++;
     const feedback: GuessFeedback = this.rules.evaluate(this.secret, this.input);
@@ -116,6 +123,7 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
       GameDataManager.updateHighScore(GAME_ID, this.getScore());
     }
     if (this.tries >= this.getMaxTries()) { this.status = GameStatus.OVER; }
+    if (this.status === GameStatus.OVER) { LocalGameSave.clear(GAME_ID, this.savedGameRevision); }
     gameSound.play(GAME_ID, this.isWin ? GameSoundEvent.WIN : this.status === GameStatus.OVER ? GameSoundEvent.LOSE :
       feedback.a > 0 || feedback.b > 0 ? GameSoundEvent.REWARD : GameSoundEvent.ERROR);
     this.input = '';
@@ -124,6 +132,8 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
   // —— GameLifecycleObserver（完成才计分、无定时器：切后台无需暂停/结算）——
   onAppHidden(): void {
     gameSound.stop(GAME_ID);
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -136,6 +146,7 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
 
   /** 页面返回按钮与系统侧滑共用：进行中弹确认（进度无保存机制，防误退），其余放行 */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING) {
       gameSound.stop(GAME_ID); this.confirmExit = true;
@@ -150,9 +161,26 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
 
   /** 页面销毁：无定时器可停（保持全部 VM 的 dispose 形态统一） */
   dispose(): void {
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    this.resumePending = false;
+  }
 
   hasProgress(): boolean { return this.status !== GameStatus.OVER && (this.tries > 0 || this.input.length > 0); }
 
@@ -206,6 +234,8 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
       this.difficulty = s.difficulty;
       this.recordSeq = s.recordSeq;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       this.records = s.records.map((r: GuessRecord): GuessRecord => new GuessRecord(r.guess, r.a, r.b, r.seq));
       return true;
     } catch (e) {

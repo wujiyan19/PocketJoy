@@ -2,7 +2,7 @@ import { ExpansionState, ExpansionPiece } from './ExpansionState';
 import { RandomSource } from './RandomSource';
 import { ContinuationValidation as V } from '../../common/GameSessionTransfer';
 
-export const SORTING_IDS: string[] = ['buscolor', 'yarn', 'sand', 'untangle'];
+export const SORTING_IDS: string[] = ['buscolor', 'untangle'];
 
 export class ExpansionSorting {
   private random: RandomSource;
@@ -12,8 +12,7 @@ export class ExpansionSorting {
     for (let i: number = values.length - 1; i > 0; i--) { const j: number = this.pick(i + 1); const temp: number = values[i]; values[i] = values[j]; values[j] = temp; }
   }
   start(s: ExpansionState): void {
-    if (s.id === 'buscolor') { this.startBus(s); } else if (s.id === 'yarn') { this.startYarn(s); }
-    else if (s.id === 'sand') { this.startSand(s); } else { this.startKnots(s); }
+    if (s.id === 'buscolor') { this.startBus(s); } else { this.startKnots(s); }
   }
   private startBus(s: ExpansionState): void {
     s.cols = 3; s.rows = 4; s.goal = 36; s.data = [0, 0, 0];
@@ -40,64 +39,12 @@ export class ExpansionSorting {
       if (id === undefined) { break; } const bus: ExpansionPiece = s.pieces[id]; bus.w++; s.cursor++; s.score += 10;
       if (bus.w === 3) { bus.alive = false; s.tray = s.tray.filter((other: number) => other !== id); s.score += 50; }
     }
-    if (s.cursor === s.goal) { s.outcome = 1; }
+    if (s.cursor === s.goal) { s.outcome = 1; s.score += Math.max(100, 800 - s.moves * 10); }
     else if (s.tray.length === 3) { s.outcome = 2; }
   }
   private tapBus(s: ExpansionState, lane: number): void {
     if (lane >= 3 || s.data[lane] >= 4 || s.tray.length >= 3) { return; }
     const id: number = lane * 4 + s.data[lane]; s.data[lane]++; s.tray.push(id); s.moves++; this.boardPassengers(s);
-  }
-  private startYarn(s: ExpansionState): void {
-    s.cols = 4 + s.level; s.rows = 8; s.goal = s.cols; s.selected = 0;
-    s.board = new Array<number>(s.cols * s.rows).fill(0); s.tray = [0, 0, 0, 0, 0, 0]; s.data = new Array<number>(s.cols).fill(0);
-    s.target = new Array<number>(s.cols).fill(0).map((v: number, i: number) => i + 1); this.shuffle(s.target);
-    const heights: number[] = new Array<number>(s.cols).fill(0);
-    // Build from the last color to the first. Removing each exposed color reverses this construction.
-    for (let stage: number = s.target.length - 1; stage >= 0; stage--) {
-      for (let unit: number = 0; unit < 8; unit++) {
-        const columns: number[] = heights.map((v: number, i: number) => i).filter((i: number) => heights[i] < 8);
-        const col: number = columns[this.pick(columns.length)]; s.board[col * 8 + heights[col]] = s.target[stage]; heights[col]++;
-      }
-    }
-  }
-  yarnHeight(s: ExpansionState, col: number): number { return s.board.slice(col * 8, col * 8 + 8).filter((v: number) => v > 0).length; }
-  private tapYarn(s: ExpansionState, col: number): void {
-    if (col >= s.cols || s.selected < 0 || s.selected > 2) { return; }
-    const height: number = this.yarnHeight(s, col); if (height === 0) { return; }
-    const color: number = s.board[col * 8 + height - 1]; const reel: number = s.selected * 2;
-    if (s.tray[reel] !== 0 && s.tray[reel] !== color) { return; }
-    let run: number = 0;
-    while (height - run > 0 && s.board[col * 8 + height - run - 1] === color && run < 8 - s.tray[reel + 1]) { run++; }
-    for (let i: number = 0; i < run; i++) { s.board[col * 8 + height - i - 1] = 0; }
-    s.tray[reel] = color; s.tray[reel + 1] += run; s.moves++; s.score += run * 30;
-    if (s.tray[reel + 1] === 8) { s.data[color - 1] = 8; s.tray[reel] = 0; s.tray[reel + 1] = 0; s.cursor++; s.score += 100; }
-    if (s.cursor === s.goal) { s.outcome = 1; }
-  }
-  private startSand(s: ExpansionState): void {
-    s.cols = 8; s.rows = 6 + s.level * 2; s.goal = s.cols * s.rows; s.selected = 0;
-    for (let color: number = 1; color <= 3 + s.level; color++) { for (let i: number = 0; i < 16; i++) { s.board.push(color); } }
-    this.shuffle(s.board); s.data = new Array<number>(3 + s.level).fill(0); s.target = new Array<number>(3 + s.level).fill(16);
-  }
-  private tapSand(s: ExpansionState, at: number): void {
-    if (at >= s.board.length || s.board[at] !== s.selected + 1) { return; }
-    const color: number = s.board[at]; const queue: number[] = [at]; const capacity: number = 8 - s.data[color - 1] % 8;
-    const seen: boolean[] = new Array<boolean>(s.board.length).fill(false); seen[at] = true;
-    for (let q: number = 0; q < queue.length && queue.length < capacity; q++) {
-      const cell: number = queue[q]; const neighbors: number[] = [];
-      if (cell >= s.cols) { neighbors.push(cell - s.cols); } if (cell + s.cols < s.board.length) { neighbors.push(cell + s.cols); }
-      if (cell % s.cols > 0) { neighbors.push(cell - 1); } if (cell % s.cols < s.cols - 1) { neighbors.push(cell + 1); }
-      for (let n: number = 0; n < neighbors.length && queue.length < capacity; n++) {
-        const next: number = neighbors[n]; if (!seen[next] && s.board[next] === color) { seen[next] = true; queue.push(next); }
-      }
-    }
-    queue.forEach((i: number) => { s.board[i] = 0; }); s.data[color - 1] += queue.length; s.cursor += queue.length; s.moves++; s.score += queue.length * 10;
-    if (s.data[color - 1] % 8 === 0) { s.score += 50; }
-    for (let col: number = 0; col < s.cols; col++) {
-      const grains: number[] = [];
-      for (let row: number = s.rows - 1; row >= 0; row--) { if (s.board[row * s.cols + col] > 0) { grains.push(s.board[row * s.cols + col]); } s.board[row * s.cols + col] = 0; }
-      for (let i: number = 0; i < grains.length; i++) { s.board[(s.rows - 1 - i) * s.cols + col] = grains[i]; }
-    }
-    if (s.cursor === s.goal) { s.outcome = 1; }
   }
   private knotGraph(s: ExpansionState): void {
     const count: number = 6 + s.level;
@@ -148,12 +95,8 @@ export class ExpansionSorting {
   }
   crossings(s: ExpansionState): number { return this.crossingEdges(s).length / 2; }
   tap(s: ExpansionState, index: number): void {
-    if (s.id === 'buscolor') { this.tapBus(s, index); } else if (s.id === 'yarn') { this.tapYarn(s, index); }
-    else if (s.id === 'sand') { this.tapSand(s, index); }
+    if (s.id === 'buscolor') { this.tapBus(s, index); }
     else if (index < s.pieces.length && s.selected !== index) { s.selected = index; s.moves++; }
-  }
-  choose(s: ExpansionState, index: number): void {
-    if ((s.id === 'yarn' && index < 3) || (s.id === 'sand' && index < s.data.length)) { s.selected = index; }
   }
   aim(s: ExpansionState, x: number, y: number): void {
     if (s.id !== 'untangle' || s.selected < 0) { return; }
@@ -176,21 +119,6 @@ export class ExpansionSorting {
       }
       return boarded === s.cursor && [1, 2, 3, 4, 5].every((color: number) => s.board.filter((v: number) => v === color).length === s.target.filter((v: number) => v === color).length * 3 &&
         s.board.slice(0, s.cursor).filter((v: number) => v === color).length === s.pieces.filter((p: ExpansionPiece) => p.color === color).reduce((sum: number, p: ExpansionPiece) => sum + p.w, 0));
-    }
-    if (s.id === 'yarn') {
-      if (s.cols !== 4 + s.level || s.rows !== 8 || s.goal !== s.cols || s.pieces.length !== 0 || !V.numbers(s.board, s.cols * 8, 0, s.cols) ||
-        !V.numbers(s.target, s.cols, 1, s.cols) || new Set<number>(s.target).size !== s.cols || !V.numbers(s.tray, 6, 0, 7) ||
-        !V.numbers(s.data, s.cols, 0, 8) || !V.integer(s.selected, 0, 2) || s.cursor !== s.data.filter((v: number) => v === 8).length) { return false; }
-      for (let reel: number = 0; reel < 3; reel++) { if (s.tray[reel * 2] > s.cols || (s.tray[reel * 2] === 0) !== (s.tray[reel * 2 + 1] === 0)) { return false; } }
-      for (let col: number = 0; col < s.cols; col++) { const height: number = this.yarnHeight(s, col); if (s.board.slice(col * 8 + height, col * 8 + 8).some((v: number) => v !== 0)) { return false; } }
-      return s.data.every((v: number) => v === 0 || v === 8) && s.data.every((v: number, i: number) => v + s.board.filter((color: number) => color === i + 1).length +
-        [0, 1, 2].reduce((sum: number, reel: number) => sum + (s.tray[reel * 2] === i + 1 ? s.tray[reel * 2 + 1] : 0), 0) === 8);
-    }
-    if (s.id === 'sand') {
-      return s.cols === 8 && s.rows === 6 + s.level * 2 && s.goal === s.cols * s.rows && s.pieces.length === 0 && s.tray.length === 0 &&
-        V.numbers(s.board, s.goal, 0, 3 + s.level) && V.numbers(s.target, 3 + s.level, 16, 16) && V.numbers(s.data, 3 + s.level, 0, 16) &&
-        V.integer(s.selected, 0, s.data.length - 1) && s.cursor === s.data.reduce((sum: number, v: number) => sum + v, 0) &&
-        s.data.every((v: number, i: number) => v + s.board.filter((color: number) => color === i + 1).length === 16);
     }
     const expected: ExpansionState = new ExpansionState(); expected.level = s.level; this.knotGraph(expected);
     let graphValid: boolean = s.board.join(',') === expected.board.join(',');

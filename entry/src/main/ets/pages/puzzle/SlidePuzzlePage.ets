@@ -13,6 +13,7 @@ import { GameDifficulty, GameStatus } from '../../common/GameConstants';
 import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { range } from '../../common/Range';
@@ -30,7 +31,7 @@ export struct SlidePuzzlePage {
   // 无障碍字符串缓存
   @Local a11yTileFormat: string = '';
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit')
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
@@ -39,7 +40,13 @@ export struct SlidePuzzlePage {
       this.a11yTileFormat = resolveString($r('app.string.a11y_slide_tile_format'), context);
     }
     GameLifecycleBus.attach(this.viewModel);
-    if (!GameSessionTransfer.restore(this.viewModel)) { this.viewModel.startGame(); }
+    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+    if (continued || this.viewModel.offerSavedGame()) {
+      if (widgetLaunch.takeResume('slidepuzzle')) { this.viewModel.continueSavedGame(); }
+    } else {
+      widgetLaunch.takeResume('slidepuzzle');
+      this.viewModel.startGame();
+    }
     this.refreshLayout();
     this.playTimeStateChanged();
   }
@@ -186,7 +193,18 @@ export struct SlidePuzzlePage {
           .padding({ top: SpacingTokens.xs, bottom: SpacingTokens.base })
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
 
-      if (this.viewModel.status === GameStatus.OVER) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.status === GameStatus.OVER && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'slidepuzzle',
           symbol: $r('sys.symbol.checkmark_circle'),
           celebrate: true,
@@ -203,10 +221,8 @@ export struct SlidePuzzlePage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.viewModel.dismissExitConfirm();
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }

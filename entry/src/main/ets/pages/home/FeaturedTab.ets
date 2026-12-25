@@ -19,12 +19,21 @@ export struct FeaturedTab {
   /** 按最近游玩顺序排列，与主页和「我的」共用持久化记录。 */
   @Param recentGames: GameInfo[] = [];
   @Param savedGames: GameInfo[] = [];
+  @Param favoriteGames: GameInfo[] = [];
+  @Param favoriteIds: string[] = [];
+  @Param onToggleFavorite: (gameId: string) => void = () => {};
   @Param onResumeGameClick: (game: GameInfo) => void = () => {};
   @Param onGameClick: (game: GameInfo) => void = () => {};
   @Param onHistoryClick: () => void = () => {};
   @Param onSettingsClick: () => void = () => {};
   @Param encouragement: Resource = $r('app.string.home_banner_subtitle');
   @Param onRefreshClick: () => void = () => {};
+  @Param dailyChallengeGame: GameInfo | undefined = undefined;
+  @Param dailyChallengeDate: string = '';
+  @Param dailyChallengeCompleted: boolean = false;
+  @Param dailyChallengeStreak: number = 0;
+  @Param dailyChallengeTargetScore: number = 0;
+  @Param onDailyChallengeClick: () => void = () => {};
 
   build() {
     Column() {
@@ -32,7 +41,9 @@ export struct FeaturedTab {
       Scroll() {
         Column() {
           if (this.savedGames.length > 0) { this.ContinueGames() }
+          if (this.favoriteGames.length > 0) { this.FavoriteGames() }
           this.Banner()
+          if (this.dailyChallengeGame !== undefined) { this.DailyChallengeCard() }
 
           this.RecentGames()
 
@@ -64,14 +75,19 @@ export struct FeaturedTab {
 
           GridRow({
             gutter: { x: $r('app.float.home_grid_gap_horizontal'), y: $r('app.float.home_grid_gap_vertical') },
-            columns: { sm: 4, md: 8, lg: 12 },
+            columns: { xs: 2, sm: 4, md: 8, lg: 12 },
             breakpoints: { value: ['320vp', '600vp', '840vp'], reference: BreakpointsReference.WindowSize }
           }) {
             ForEach(this.games, (game: GameInfo) => {
-              GridCol({ span: { sm: 2, md: 2, lg: 3 } }) {
-                GameCard({ game: game, onTap: () => { this.onGameClick(game); } }).id('daily-game-' + game.id)
+              GridCol({ span: { xs: 2, sm: 2, md: 2, lg: 3 } }) {
+                GameCard({
+                  game: game,
+                  isFavorite: this.favoriteIds.includes(game.id),
+                  onToggleFavorite: () => { this.onToggleFavorite(game.id); },
+                  onTap: () => { this.onGameClick(game); }
+                }).id('daily-game-' + game.id)
               }
-            }, (game: GameInfo) => game.id + '_' + game.playTimeMs.toString())
+            }, (game: GameInfo) => game.id + '_' + game.playTimeMs.toString() + '_' + (this.favoriteIds.includes(game.id) ? '1' : '0'))
           }
           .width('100%')
           .padding({
@@ -99,13 +115,18 @@ export struct FeaturedTab {
         .fontWeight(FontTokens.weightSemibold).fontColor(SemanticColors.textPrimary).width('100%')
         .margin({ bottom: SpacingTokens.md })
       GridRow({ gutter: { x: $r('app.float.home_grid_gap_horizontal'), y: $r('app.float.home_grid_gap_vertical') },
-        columns: { sm: 4, md: 8, lg: 12 },
+        columns: { xs: 2, sm: 4, md: 8, lg: 12 },
         breakpoints: { value: ['320vp', '600vp', '840vp'], reference: BreakpointsReference.WindowSize } }) {
         ForEach(this.newGames, (game: GameInfo) => {
-          GridCol({ span: { sm: 2, md: 2, lg: 3 } }) {
-            GameCard({ game: game, onTap: () => { this.onGameClick(game); } })
+          GridCol({ span: { xs: 2, sm: 2, md: 2, lg: 3 } }) {
+            GameCard({
+              game: game,
+              isFavorite: this.favoriteIds.includes(game.id),
+              onToggleFavorite: () => { this.onToggleFavorite(game.id); },
+              onTap: () => { this.onGameClick(game); }
+            })
           }
-        }, (game: GameInfo) => game.id + '_' + game.playTimeMs.toString())
+        }, (game: GameInfo) => game.id + '_' + game.playTimeMs.toString() + '_' + (this.favoriteIds.includes(game.id) ? '1' : '0'))
       }.width('100%')
     }.width('100%').padding({ left: SpacingTokens.pageHorizontal, right: SpacingTokens.pageHorizontal,
       top: $r('app.float.home_section_gap'), bottom: $r('app.float.home_tab_content_inset') })
@@ -230,30 +251,117 @@ export struct FeaturedTab {
   }
 
   @Builder
+  ContinueCard(game: GameInfo, compact: boolean) {
+    Button() {
+      Row({ space: SpacingTokens.sm }) {
+        Image(game.icon).width($r('app.float.home_continue_icon_size')).height($r('app.float.home_continue_icon_size'))
+          .objectFit(ImageFit.Contain).accessibilityLevel('no')
+        Column({ space: SpacingTokens.xs }) {
+          Text(game.name).fontSize(FontTokens.sizeBodyLarge).fontWeight(FontTokens.weightMedium)
+            .fontColor(SemanticColors.textPrimary).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text($r('app.string.save_continue')).fontSize(FontTokens.sizeBody).fontColor(SemanticColors.primary)
+        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+      }.width('100%')
+    }.id('featured-continue-' + game.id).type(ButtonType.Normal)
+      .width(compact ? 156 : undefined)
+      .layoutWeight(compact ? 0 : 1)
+      .padding(SpacingTokens.md).borderRadius(RadiusTokens.base).backgroundColor(SemanticColors.selectionSurface)
+      .clickEffect(HarmonyMotion.press(this.getUIContext()))
+      .accessibilityGroup(true).accessibilityText(resolveString($r('app.string.save_continue'), this.getUIContext().getHostContext()) + ' ' + resolveString(game.name, this.getUIContext().getHostContext()))
+      .onClick(() => { this.onResumeGameClick(game); })
+  }
+
+  @Builder
   ContinueGames() {
     Column({ space: SpacingTokens.sm }) {
       Text($r('app.string.home_continue_title')).fontFamily(FontTokens.family)
         .fontSize($r('app.float.home_section_title_size')).fontWeight(FontTokens.weightSemibold)
         .fontColor(SemanticColors.textPrimary).width('100%')
-      Row({ space: SpacingTokens.md }) {
-        ForEach(this.savedGames, (game: GameInfo) => {
-          Button() {
-            Row({ space: SpacingTokens.sm }) {
-              Image(game.icon).width($r('app.float.home_continue_icon_size')).height($r('app.float.home_continue_icon_size'))
-                .objectFit(ImageFit.Contain).accessibilityLevel('no')
-              Column({ space: SpacingTokens.xs }) {
-                Text(game.name).fontSize(FontTokens.sizeBodyLarge).fontWeight(FontTokens.weightMedium)
-                  .fontColor(SemanticColors.textPrimary)
-                Text($r('app.string.save_continue')).fontSize(FontTokens.sizeBody).fontColor(SemanticColors.primary)
-              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-            }.width('100%')
-          }.id('featured-continue-' + game.id).type(ButtonType.Normal).layoutWeight(1)
-            .padding(SpacingTokens.md).borderRadius(RadiusTokens.base).backgroundColor(SemanticColors.selectionSurface)
-            .clickEffect(HarmonyMotion.press(this.getUIContext()))
-            .accessibilityGroup(true).accessibilityText(resolveString($r('app.string.save_continue'), this.getUIContext().getHostContext()) + ' ' + resolveString(game.name, this.getUIContext().getHostContext()))
-            .onClick(() => { this.onResumeGameClick(game); })
-        }, (game: GameInfo) => game.id)
-      }.width('100%')
+      if (this.savedGames.length <= 2) {
+        Row({ space: SpacingTokens.md }) {
+          ForEach(this.savedGames, (game: GameInfo) => {
+            this.ContinueCard(game, false)
+          }, (game: GameInfo) => game.id)
+        }.width('100%')
+      } else {
+        Scroll() {
+          Row({ space: SpacingTokens.md }) {
+            ForEach(this.savedGames, (game: GameInfo) => {
+              this.ContinueCard(game, true)
+            }, (game: GameInfo) => game.id)
+          }
+        }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
+      }
+    }.width('100%').padding({ left: SpacingTokens.pageHorizontal, right: SpacingTokens.pageHorizontal, top: SpacingTokens.sm })
+  }
+
+  @Builder
+  FavoriteGames() {
+    Column({ space: SpacingTokens.sm }) {
+      Text($r('app.string.home_favorites')).fontFamily(FontTokens.family)
+        .fontSize($r('app.float.home_section_title_size')).fontWeight(FontTokens.weightSemibold)
+        .fontColor(SemanticColors.textPrimary).width('100%')
+      Scroll() {
+        Row({ space: SpacingTokens.md }) {
+          ForEach(this.favoriteGames, (game: GameInfo) => {
+            this.RecentGame(game)
+          }, (game: GameInfo) => 'fav_' + game.id + '_' + game.playTimeMs.toString())
+        }
+      }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+    }.width('100%').padding({ left: SpacingTokens.pageHorizontal, right: SpacingTokens.pageHorizontal, top: SpacingTokens.md })
+  }
+
+  @Builder
+  DailyChallengeCard() {
+    Column() {
+      Button() {
+        Row({ space: SpacingTokens.md }) {
+          if (this.dailyChallengeGame !== undefined) {
+            Column() {
+              Image(this.dailyChallengeGame.icon)
+                .width(40).height(40).objectFit(ImageFit.Contain)
+            }
+            .width(48).height(48).borderRadius(RadiusTokens.md)
+            .backgroundColor(SemanticColors.gameIconBackground).justifyContent(FlexAlign.Center)
+          }
+          Column({ space: SpacingTokens.xs }) {
+            Row({ space: SpacingTokens.xs }) {
+              Text($r('app.string.daily_challenge_title'))
+                .fontFamily(FontTokens.family).fontSize(FontTokens.sizeBodyLarge)
+                .fontWeight(FontTokens.weightBold).fontColor(SemanticColors.textPrimary)
+              Text(this.dailyChallengeDate)
+                .fontFamily(FontTokens.family).fontSize(FontTokens.sizeCaption)
+                .fontColor(SemanticColors.textTertiary)
+            }
+            Text(this.dailyChallengeGame !== undefined
+              ? (this.dailyChallengeTargetScore > 0
+                ? $r('app.string.daily_challenge_desc_score', resolveString(this.dailyChallengeGame.name, this.getUIContext().getHostContext()), this.dailyChallengeTargetScore)
+                : $r('app.string.daily_challenge_desc_win', resolveString(this.dailyChallengeGame.name, this.getUIContext().getHostContext())))
+              : '')
+              .fontFamily(FontTokens.family).fontSize(FontTokens.sizeBodySmall)
+              .fontColor(SemanticColors.textSecondary).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+            if (this.dailyChallengeStreak > 0) {
+              Text($r('app.string.daily_challenge_streak_label', this.dailyChallengeStreak))
+                .fontFamily(FontTokens.family).fontSize(FontTokens.sizeCaption)
+                .fontColor(SemanticColors.warningText)
+            }
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          Text(this.dailyChallengeCompleted ? $r('app.string.daily_challenge_done') : $r('app.string.daily_challenge_play'))
+            .fontFamily(FontTokens.family).fontSize(FontTokens.sizeBodySmall).fontWeight(FontWeight.Medium)
+            .fontColor(this.dailyChallengeCompleted ? SemanticColors.successText : SemanticColors.textOnPrimary)
+            .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+            .borderRadius(RadiusTokens.full)
+            .backgroundColor(this.dailyChallengeCompleted ? SemanticColors.surfaceHover : SemanticColors.primary)
+        }.width('100%').padding(SpacingTokens.base)
+      }
+      .type(ButtonType.Normal).width('100%').padding(0)
+      .backgroundColor(SemanticColors.selectionSurface).borderRadius(RadiusTokens.lg)
+      .border({ width: 1, color: this.dailyChallengeCompleted ? SemanticColors.success : SemanticColors.primary })
+      .clickEffect(HarmonyMotion.press(this.getUIContext()))
+      .id('featured-daily-challenge')
+      .onClick(() => { this.onDailyChallengeClick(); })
     }.width('100%').padding({ left: SpacingTokens.pageHorizontal, right: SpacingTokens.pageHorizontal, top: SpacingTokens.sm })
   }
 

@@ -41,7 +41,7 @@ export default function viewModelPuzzleTest() {
       expect(vm.input).assertEqual('1');
       // 填满后再塞不进去
       for (let i = 0; i < len + 3; i++) { vm.pushDigit((i % 9).toString()); }
-      expect(vm.input.length <= len).assertTrue();
+      expect(vm.input.length).assertEqual(len);
     });
 
     it('submit_correct_guess_wins', 0, () => {
@@ -153,9 +153,22 @@ export default function viewModelPuzzleTest() {
       const vm = new MemoryCardViewModel(new SeededRandom(1));
       vm.startGame();
       const pairs = vm.getPairCount();
+      const total = pairs * 2;
+      const counts: Record<string, number> = {};
+      for (let i = 0; i < total; i++) {
+        const emoji = vm.cardEmoji(i);
+        expect(emoji.length > 0).assertTrue();
+        expect(vm.isFlipped(i)).assertFalse();
+        expect(vm.isMatched(i)).assertFalse();
+        counts[emoji] = (counts[emoji] === undefined ? 0 : counts[emoji]) + 1;
+      }
+      const keys = Object.keys(counts);
+      expect(keys.length).assertEqual(pairs);
+      for (let i = 0; i < keys.length; i++) {
+        expect(counts[keys[i]]).assertEqual(2);
+      }
       expect(vm.matchedCount).assertEqual(0);
       expect(vm.attempts).assertEqual(0);
-      expect(pairs > 0).assertTrue();
       vm.dispose();
     });
 
@@ -186,6 +199,7 @@ export default function viewModelPuzzleTest() {
       for (let i = 1; i < vm.getPairCount() * 2; i++) {
         if (vm.cardEmoji(i) !== vm.cardEmoji(a)) { b = i; break; }
       }
+      expect(b >= 0).assertTrue();
       vm.flipCard(a);
       vm.flipCard(b);
       vm.resolvePending();

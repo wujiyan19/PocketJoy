@@ -6,16 +6,17 @@ export struct ComputerOpponentPanel {
   @Param gameId: string = '';
   @Param thinking: boolean = false;
   @Param player: number = 2;
-  @Param reaction: boolean = false;
   @Param difficulty: GameDifficulty = GameDifficulty.NORMAL;
+  @Param playAsBlack: boolean = false;
+  @Param onToggleSide: (playAsBlack: boolean) => void = () => {};
 
   description(): Resource {
-    if (this.gameId === 'doudizhu') { return $r('app.string.computer_doudizhu'); }
-    if (this.gameId === 'guandan') { return $r('app.string.computer_guandan'); }
-    if (this.gameId === 'mahjong') { return $r('app.string.computer_mahjong'); }
     if (this.gameId === 'xiangqi') { return $r('app.string.computer_xiangqi'); }
-    if (this.gameId === 'chess') { return $r('app.string.computer_chess'); }
-    return $r('app.string.computer_ludo');
+    return $r('app.string.computer_chess');
+  }
+
+  firstSideLabel(): Resource {
+    return this.gameId === 'xiangqi' ? $r('app.string.chess_side_first_xiangqi') : $r('app.string.chess_side_first_chess');
   }
 
   build() {
@@ -28,8 +29,23 @@ export struct ComputerOpponentPanel {
       }.width('100%')
       Text(this.description()).fontFamily(FontTokens.family).fontSize(FontTokens.sizeCaption)
         .fontColor(SemanticColors.textSecondary)
-      Text(this.thinking ? $r('app.string.computer_thinking', this.player) :
-        this.reaction ? $r('app.string.computer_mahjong_reaction') : $r('app.string.computer_your_turn'))
+      Row({ space: SpacingTokens.xs }) {
+        Button(this.firstSideLabel(), { type: ButtonType.Normal })
+          .layoutWeight(1).height(34).borderRadius(RadiusTokens.sm)
+          .fontSize(FontTokens.sizeCaption).fontWeight(FontWeight.Medium)
+          .fontColor(!this.playAsBlack ? SemanticColors.textOnPrimary : SemanticColors.textPrimary)
+          .backgroundColor(!this.playAsBlack ? SemanticColors.primary : SemanticColors.surfaceHover)
+          .id('chess-side-first')
+          .onClick(() => { this.onToggleSide(false); })
+        Button($r('app.string.chess_side_second_black'), { type: ButtonType.Normal })
+          .layoutWeight(1).height(34).borderRadius(RadiusTokens.sm)
+          .fontSize(FontTokens.sizeCaption).fontWeight(FontWeight.Medium)
+          .fontColor(this.playAsBlack ? SemanticColors.textOnPrimary : SemanticColors.textPrimary)
+          .backgroundColor(this.playAsBlack ? SemanticColors.primary : SemanticColors.surfaceHover)
+          .id('chess-side-second')
+          .onClick(() => { this.onToggleSide(true); })
+      }.width('100%')
+      Text(this.thinking ? $r('app.string.computer_thinking', this.player) : $r('app.string.computer_your_turn'))
         .fontFamily(FontTokens.family).fontSize(FontTokens.sizeBody).fontWeight(FontTokens.weightMedium)
         .fontColor(SemanticColors.primary).id('computer-turn-status')
     }.width('100%').alignItems(HorizontalAlign.Start).padding(SpacingTokens.md)

@@ -169,4 +169,48 @@ export class MinesweeperRules {
     }
     return true;
   }
+
+  /** 双击/点按已揭开数字格：若周围旗数等于该格数字，则自动展开其余未插旗邻格。 */
+  chord(board: number[][], revealed: boolean[][], flagged: boolean[][], r: number, c: number): RevealResult | null {
+    if (r < 0 || r >= this.rows || c < 0 || c >= this.cols || !revealed[r][c] || board[r][c] <= 0) { return null; }
+    let flags: number = 0;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr: number = r + dr;
+        const nc: number = c + dc;
+        if ((dr !== 0 || dc !== 0) && nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols && flagged[nr][nc]) {
+          flags++;
+        }
+      }
+    }
+    if (flags !== board[r][c]) { return null; }
+    let next: boolean[][] = this.copyBool(revealed);
+    let changed: boolean = false;
+    let hitMine: boolean = false;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr: number = r + dr;
+        const nc: number = c + dc;
+        if ((dr !== 0 || dc !== 0) && nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols &&
+            !next[nr][nc] && !flagged[nr][nc]) {
+          changed = true;
+          const res: RevealResult = this.reveal(board, next, flagged, nr, nc);
+          next = res.revealed;
+          if (res.hitMine) { hitMine = true; }
+        }
+      }
+    }
+    return changed ? new RevealResult(next, hitMine) : null;
+  }
+
+  /** 踩雷失败后揭露全部地雷位置。 */
+  revealAllMines(board: number[][], revealed: boolean[][]): boolean[][] {
+    const next: boolean[][] = this.copyBool(revealed);
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (board[r][c] === -1) { next[r][c] = true; }
+      }
+    }
+    return next;
+  }
 }

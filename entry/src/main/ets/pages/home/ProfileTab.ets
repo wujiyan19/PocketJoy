@@ -11,6 +11,8 @@ import { HomeHeader } from '../../components/HomeHeader';
 import { HarmonyMotion } from '../../common/HarmonyMotion';
 import { resolveString } from '../../common/I18nUtils';
 import { formatPlayTime } from '../../common/PlayTime';
+import { AchievementItem } from '../../common/GameAchievements';
+import { DailyCalendarCell, dailyChallengeMonthCells, dailyChallengeMonthCount, dailyChallengeMonthlyMedal } from '../../common/DailyChallenge';
 
 export interface ProfileGameRank {
   game: GameInfo;
@@ -28,8 +30,99 @@ export struct ProfileTab {
   @Param recentGames: GameInfo[] = [];
   @Param playedGameCount: number = 0;
   @Param totalPlayTimeMs: number = 0;
+  @Param streakDays: number = 0;
+  @Param dailyCompletedDates: string[] = [];
+  @Param dailyChallengeStreak: number = 0;
+  @Param dailyChallengeTodayKey: string = '';
+  @Param onStartDailyChallenge: () => void = () => {};
+  @Param achievements: AchievementItem[] = [];
   @Param onGameClick: (game: GameInfo) => void = () => {};
   @Param onSettingsClick: () => void = () => {};
+
+  calendarYear(): number {
+    if (this.dailyChallengeTodayKey.length >= 10) { return Number(this.dailyChallengeTodayKey.slice(0, 4)); }
+    return new Date().getFullYear();
+  }
+
+  calendarMonth0(): number {
+    if (this.dailyChallengeTodayKey.length >= 10) { return Number(this.dailyChallengeTodayKey.slice(5, 7)) - 1; }
+    return new Date().getMonth();
+  }
+
+  calendarRows(): DailyCalendarCell[][] {
+    const cells: DailyCalendarCell[] = dailyChallengeMonthCells(
+      this.calendarYear(), this.calendarMonth0(), this.dailyCompletedDates, this.dailyChallengeTodayKey);
+    const rows: DailyCalendarCell[][] = [];
+    for (let i: number = 0; i < cells.length; i += 7) {
+      const slice: DailyCalendarCell[] = cells.slice(i, i + 7);
+      while (slice.length < 7) { slice.push(new DailyCalendarCell(0, '', false, false, false)); }
+      rows.push(slice);
+    }
+    return rows;
+  }
+
+  medalLabel(): Resource {
+    const count: number = dailyChallengeMonthCount(this.dailyCompletedDates, this.calendarYear(), this.calendarMonth0());
+    const tier: number = dailyChallengeMonthlyMedal(count);
+    if (tier === 3) { return $r('app.string.daily_medal_gold'); }
+    if (tier === 2) { return $r('app.string.daily_medal_silver'); }
+    if (tier === 1) { return $r('app.string.daily_medal_bronze'); }
+    return $r('app.string.daily_medal_none', 7 - count);
+  }
+
+  @Builder
+  DailyCalendarCard() {
+    Column({ space: SpacingTokens.sm }) {
+      Row({ space: SpacingTokens.sm }) {
+        SymbolGlyph($r('sys.symbol.star_fill')).fontSize(16).fontColor([SemanticColors.primary])
+        Text($r('app.string.daily_calendar_title', this.calendarYear(), this.calendarMonth0() + 1))
+          .fontFamily(FontTokens.family).fontSize(FontTokens.sizeBodyLarge)
+          .fontWeight(FontTokens.weightSemibold).fontColor(SemanticColors.textPrimary).layoutWeight(1)
+        Text(this.medalLabel()).fontFamily(FontTokens.family).fontSize(FontTokens.sizeCaption)
+          .fontWeight(FontWeight.Medium).fontColor(SemanticColors.warningText)
+      }.width('100%')
+      Row({ space: SpacingTokens.sm }) {
+        Text($r('app.string.daily_calendar_progress',
+          dailyChallengeMonthCount(this.dailyCompletedDates, this.calendarYear(), this.calendarMonth0()),
+          this.dailyChallengeStreak))
+          .fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.textSecondary).layoutWeight(1)
+        Button($r('app.string.daily_challenge_play'), { type: ButtonType.Normal })
+          .height(30).padding({ left: SpacingTokens.md, right: SpacingTokens.md })
+          .fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.textOnPrimary)
+          .backgroundColor(SemanticColors.primary).borderRadius(RadiusTokens.full)
+          .id('profile-daily-start')
+          .onClick(() => { this.onStartDailyChallenge(); })
+      }.width('100%')
+      Row() {
+        ForEach(['S', 'M', 'T', 'W', 'T', 'F', 'S'], (label: string, idx: number) => {
+          Text(label).layoutWeight(1).textAlign(TextAlign.Center)
+            .fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.textTertiary)
+        }, (label: string, idx: number) => idx.toString())
+      }.width('100%')
+      ForEach(this.calendarRows(), (row: DailyCalendarCell[], rowIdx: number) => {
+        Row({ space: 2 }) {
+          ForEach(row, (cell: DailyCalendarCell, colIdx: number) => {
+            Stack() {
+              if (cell.day > 0) {
+                Text(cell.day.toString())
+                  .fontSize(FontTokens.sizeCaption)
+                  .fontWeight(cell.completed || cell.isToday ? FontWeight.Bold : FontWeight.Regular)
+                  .fontColor(cell.completed ? SemanticColors.textOnPrimary :
+                    cell.isFuture ? SemanticColors.textDisabled : SemanticColors.textPrimary)
+              }
+            }
+            .layoutWeight(1).height(28).borderRadius(RadiusTokens.sm)
+            .backgroundColor(cell.completed ? SemanticColors.primary :
+              cell.day > 0 ? SemanticColors.surfaceHover : Color.Transparent)
+            .border({ width: cell.isToday ? 1.5 : 0, color: SemanticColors.primary })
+          }, (cell: DailyCalendarCell, colIdx: number) => rowIdx + '-' + colIdx + '-' + (cell.completed ? '1' : '0'))
+        }.width('100%')
+      }, (row: DailyCalendarCell[], rowIdx: number) => rowIdx.toString() + '-' + this.dailyCompletedDates.length)
+    }
+    .width('100%').padding(SpacingTokens.base).margin({ top: SpacingTokens.md })
+    .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.lg)
+    .id('profile-daily-calendar')
+  }
 
   getTotalPlayTimeText(): string {
     return formatPlayTime(this.totalPlayTimeMs, this.getUIContext().getHostContext());
@@ -187,6 +280,61 @@ export struct ProfileTab {
           }
           .width('100%')
           .padding({ top: SpacingTokens.xl })
+
+          Row({ space: SpacingTokens.sm }) {
+            SymbolGlyph($r('sys.symbol.bolt_fill')).fontSize(18).fontColor([SemanticColors.warning])
+            Text($r('app.string.profile_stat_streak')).fontFamily(FontTokens.family)
+              .fontSize(FontTokens.sizeBodyLarge).fontWeight(FontTokens.weightSemibold)
+              .fontColor(SemanticColors.textPrimary).layoutWeight(1)
+            Text($r('app.string.profile_streak_days', this.streakDays)).fontFamily(FontTokens.family)
+              .fontSize(FontTokens.sizeBodyLarge).fontWeight(FontTokens.weightBold)
+              .fontColor(this.streakDays > 0 ? SemanticColors.warningText : SemanticColors.textSecondary)
+          }
+          .width('100%').padding(SpacingTokens.base).margin({ top: SpacingTokens.md })
+          .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.lg)
+
+          this.DailyCalendarCard()
+
+          if (this.achievements.length > 0) {
+            Row() {
+              SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(18).fontColor([SemanticColors.primary])
+              Text($r('app.string.profile_achievements_title')).fontFamily(FontTokens.family)
+                .fontSize($r('app.float.home_section_title_size')).fontWeight(FontTokens.weightSemibold)
+                .fontColor(SemanticColors.textPrimary).margin({ left: SpacingTokens.sm }).layoutWeight(1)
+              Text($r('app.string.profile_achievements_progress',
+                this.achievements.filter((a: AchievementItem): boolean => a.unlocked).length,
+                this.achievements.length))
+                .fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary)
+            }.width('100%').padding({ top: SpacingTokens.xl, bottom: SpacingTokens.md })
+
+            GridRow({
+              gutter: { x: $r('app.float.home_grid_gap_horizontal'), y: $r('app.float.home_grid_gap_vertical') },
+              columns: { xs: 2, sm: 4, md: 4, lg: 8 },
+              breakpoints: { value: ['320vp', '600vp', '840vp'], reference: BreakpointsReference.ComponentSize }
+            }) {
+              ForEach(this.achievements, (item: AchievementItem) => {
+                GridCol({ span: { xs: 2, sm: 2, md: 2, lg: 2 } }) {
+                  Column({ space: SpacingTokens.xs }) {
+                    Row({ space: SpacingTokens.xs }) {
+                      SymbolGlyph(item.unlocked ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.lock'))
+                        .fontSize(16)
+                        .fontColor([item.unlocked ? SemanticColors.successText : SemanticColors.textDisabled])
+                      Text(item.title).fontSize(FontTokens.sizeBody).fontWeight(FontTokens.weightMedium)
+                        .fontColor(item.unlocked ? SemanticColors.textPrimary : SemanticColors.textSecondary)
+                        .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                    }.width('100%')
+                    Text(item.desc).fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.textTertiary)
+                      .width('100%').maxLines(2)
+                    Progress({ value: item.progress, total: item.target, type: ProgressType.Linear })
+                      .width('100%').color(item.unlocked ? SemanticColors.success : SemanticColors.primary)
+                  }
+                  .width('100%').padding(SpacingTokens.md).borderRadius(RadiusTokens.lg)
+                  .backgroundColor(item.unlocked ? SemanticColors.selectionSurface : SemanticColors.surface)
+                  .alignItems(HorizontalAlign.Start)
+                }
+              }, (item: AchievementItem) => item.id + '_' + item.progress.toString())
+            }.width('100%')
+          }
 
           Row() {
             SymbolGlyph($r('sys.symbol.star_fill'))

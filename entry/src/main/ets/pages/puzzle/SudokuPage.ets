@@ -2,6 +2,7 @@ import { PageDestination } from '../../components/PageDestination';
 import { resolveString } from '../../common/I18nUtils';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
+import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
 /**
  * 数独 —— View 层（展示与组装，含双指缩放）
  *
@@ -18,6 +19,7 @@ import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { range } from '../../common/Range';
+import { GameKeyAction, mapDigitKey, mapGameKey } from '../../common/GameKeyMapper';
 import { SudokuViewModel } from '../../viewmodel/SudokuViewModel';
 
 @ComponentV2
@@ -46,10 +48,15 @@ export struct SudokuPage {
 
   aboutToAppear(): void {
     this.boardPixelSize = ScreenUtils.calcCell(9, 520, 24, 28) * 9 + 8;
-    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
-    if (continued) { this.viewModel.saveCurrentGame(); }
-    else if (!this.viewModel.offerSavedGame()) { this.viewModel.newGameAsync(); }
-    if (widgetLaunch.takeResume('sudoku')) { this.viewModel.continueSavedGame(); }
+    const daily: DailyChallengeSpec | null = dailyChallengeSession.take('sudoku');
+    if (daily !== null) {
+      this.viewModel.startDailyChallengeAsync(daily);
+    } else {
+      const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+      if (continued) { this.viewModel.saveCurrentGame(); }
+      else if (!this.viewModel.offerSavedGame()) { this.viewModel.newGameAsync(); }
+      if (widgetLaunch.takeResume('sudoku')) { this.viewModel.continueSavedGame(); }
+    }
     // 预解析无障碍描述字符串
     const context = this.getUIContext().getHostContext();
     if (context) {
@@ -81,7 +88,8 @@ export struct SudokuPage {
   }
 
   getNumberColor(row: number, col: number): ResourceColor {
-    if (this.viewModel.fullBoardConflicts[row * 9 + col]) { return SemanticColors.errorText; }
+    const idx: number = row * 9 + col;
+    if (this.viewModel.liveConflicts[idx] || this.viewModel.fullBoardConflicts[idx]) { return SemanticColors.errorText; }
     if (this.viewModel.isFixed(row, col)) { return $r('app.color.play_fixed_digit'); }
     return $r('app.color.play_piece_text');
   }
@@ -123,6 +131,31 @@ export struct SudokuPage {
     return v > 0 ? pos + this.a11yNumberFormat.replace('%1$d', v.toString()) + fixed + conflict : pos + this.a11yBlank + fixed;
   }
 
+  handleKeyEvent(event: KeyEvent): boolean {
+    if (event.type !== KeyType.Down) { return false; }
+    const digit: number = mapDigitKey(event.keyCode);
+    if (digit > 0) {
+      this.viewModel.setNumber(digit);
+      return true;
+    }
+    const action: GameKeyAction = mapGameKey(event.keyCode);
+    if (action === GameKeyAction.UP || action === GameKeyAction.DOWN ||
+      action === GameKeyAction.LEFT || action === GameKeyAction.RIGHT) {
+      let r: number = this.viewModel.selectedRow >= 0 ? this.viewModel.selectedRow : 0;
+      let c: number = this.viewModel.selectedCol >= 0 ? this.viewModel.selectedCol : 0;
+      if (action === GameKeyAction.UP) { r = (r + 8) % 9; }
+      else if (action === GameKeyAction.DOWN) { r = (r + 1) % 9; }
+      else if (action === GameKeyAction.LEFT) { c = (c + 8) % 9; }
+      else { c = (c + 1) % 9; }
+      this.viewModel.selectCell(r, c);
+      return true;
+    }
+    if (action === GameKeyAction.ERASE) { this.viewModel.erase(); return true; }
+    if (action === GameKeyAction.NOTE_TOGGLE) { this.viewModel.toggleNoteMode(); return true; }
+    if (action === GameKeyAction.UNDO) { this.viewModel.undo(); return true; }
+    return false;
+  }
+
   @Styles
   pressedFeedback() {
     .opacity(0.72)
@@ -153,6 +186,16 @@ export struct SudokuPage {
         .linearGradient({ angle: 180, colors: [[SemanticColors.gradientScreen[0], 0], [SemanticColors.gradientScreen[1], 0.5], [SemanticColors.gradientScreen[2], 1]] })
 
       Column() {
+        if (this.viewModel.dailyChallengeDate.length > 0) {
+          Text(this.viewModel.dailyChallengeCompleted
+            ? $r('app.string.daily_challenge_pill_done', this.viewModel.dailyChallengeDate)
+            : $r('app.string.daily_challenge_pill_win', this.viewModel.dailyChallengeDate))
+            .fontSize(FontTokens.sizeCaption).fontWeight(FontWeight.Medium)
+            .fontColor(this.viewModel.dailyChallengeCompleted ? SemanticColors.successText : SemanticColors.primary)
+            .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+            .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.full)
+            .margin({ top: SpacingTokens.xs }).id('sudoku-daily-pill')
+        }
         Button(this.hintExpanded ? (this.viewModel.logicRating === 0 ? $r('app.string.sudoku_rating_0') : this.viewModel.logicRating === 1 ?
           $r('app.string.sudoku_rating_1') : $r('app.string.sudoku_rating_2')) : $r('app.string.sudoku_hint_closed'),
           { buttonStyle: ButtonStyleMode.TEXTUAL }).fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.primary)
@@ -189,9 +232,22 @@ export struct SudokuPage {
                       if (this.viewModel.cellValue(row, col) > 0) {
                         Text('' + this.viewModel.cellValue(row, col)).fontSize(Math.max(14, this.getCellSize() * 0.5))
                           .fontColor(this.getNumberColor(row, col))
-                          .decoration({ type: this.viewModel.fullBoardConflicts[row * 9 + col] ?
+                          .decoration({ type: this.viewModel.liveConflicts[row * 9 + col] || this.viewModel.fullBoardConflicts[row * 9 + col] ?
                             TextDecorationType.Underline : TextDecorationType.None })
                           .fontWeight(this.getNumberWeight(row, col))
+                      } else if ((this.viewModel.notes[row * 9 + col] ?? 0) > 0) {
+                        Column() {
+                          ForEach([0, 1, 2], (nr: number) => {
+                            Row() {
+                              ForEach([1, 2, 3], (nc: number) => {
+                                Text(this.viewModel.hasNote(row, col, nr * 3 + nc) ? (nr * 3 + nc).toString() : '')
+                                  .layoutWeight(1).textAlign(TextAlign.Center)
+                                  .fontSize(Math.max(8, this.getCellSize() * 0.24))
+                                  .fontColor(SemanticColors.textSecondary)
+                              }, (nc: number) => nc.toString())
+                            }.width('100%').layoutWeight(1)
+                          }, (nr: number) => nr.toString())
+                        }.width('92%').height('92%').hitTestBehavior(HitTestMode.None)
                       }
                     }.width(this.getCellSize()).height(this.getCellSize())
                     .backgroundColor(this.getCellBg(row, col))
@@ -249,6 +305,47 @@ export struct SudokuPage {
           })
 
         Column({ space: SpacingTokens.sm }) {
+          Row({ space: SpacingTokens.sm }) {
+            Button() {
+              Row({ space: SpacingTokens.xs }) {
+                SymbolGlyph($r('sys.symbol.undo')).fontSize(FontTokens.sizeBody).fontColor([SemanticColors.textPrimary])
+                Text($r('app.string.sudoku_undo')).fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textPrimary)
+              }
+            }
+            .id('sudoku-undo').layoutWeight(1).constraintSize({ minHeight: $r('app.float.home_action_min_height') })
+            .enabled(!this.viewModel.isGenerating && !this.viewModel.generationFailed && !this.viewModel.resumePending && this.viewModel.canUndo)
+            .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.base)
+            .border({ width: 1, color: $r('app.color.sudoku_grid_edge') })
+            .onClick(() => { this.viewModel.undo(); })
+
+            Button() {
+              Row({ space: SpacingTokens.xs }) {
+                SymbolGlyph($r('sys.symbol.pencil_line')).fontSize(FontTokens.sizeBody)
+                  .fontColor([this.viewModel.noteMode ? SemanticColors.textOnPrimary : SemanticColors.textPrimary])
+                Text($r('app.string.sudoku_notes')).fontSize(FontTokens.sizeBody)
+                  .fontColor(this.viewModel.noteMode ? SemanticColors.textOnPrimary : SemanticColors.textPrimary)
+              }
+            }
+            .id('sudoku-note-mode').layoutWeight(1).constraintSize({ minHeight: $r('app.float.home_action_min_height') })
+            .enabled(!this.viewModel.isGenerating && !this.viewModel.generationFailed && !this.viewModel.resumePending)
+            .backgroundColor(this.viewModel.noteMode ? SemanticColors.primary : SemanticColors.surface)
+            .borderRadius(RadiusTokens.base)
+            .border({ width: 1, color: this.viewModel.noteMode ? SemanticColors.primary : $r('app.color.sudoku_grid_edge') })
+            .onClick(() => { this.viewModel.toggleNoteMode(); })
+
+            Button() {
+              Row({ space: SpacingTokens.xs }) {
+                SymbolGlyph($r('sys.symbol.lightbulb')).fontSize(FontTokens.sizeBody).fontColor([SemanticColors.primary])
+                Text($r('app.string.sudoku_hint_fill')).fontSize(FontTokens.sizeBody).fontColor(SemanticColors.primary)
+              }
+            }
+            .id('sudoku-hint-fill').layoutWeight(1).constraintSize({ minHeight: $r('app.float.home_action_min_height') })
+            .enabled(!this.viewModel.isGenerating && !this.viewModel.generationFailed && !this.viewModel.resumePending)
+            .backgroundColor(SemanticColors.selectionSurface).borderRadius(RadiusTokens.base)
+            .border({ width: 1, color: $r('app.color.sudoku_grid_edge') })
+            .onClick(() => { this.viewModel.useHint(); })
+          }.width('100%')
+
           ForEach([0, 1], (row: number) => {
             Row({ space: SpacingTokens.sm }) {
               ForEach([1, 2, 3, 4, 5], (column: number) => {
@@ -310,13 +407,14 @@ export struct SudokuPage {
         ExitConfirmDialog({
           description: $r('app.string.save_exit_desc'),
           onConfirm: () => {
-            this.viewModel.dismissExitConfirm();
             this.pathStack.pop();
           },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }
     }.width('100%').height('100%')
+      .focusable(true).defaultFocus(true)
+      .onKeyEvent((event: KeyEvent): boolean => { return this.handleKeyEvent(event); })
   }
 
   build() {

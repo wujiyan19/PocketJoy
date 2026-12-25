@@ -15,6 +15,8 @@ import { FRUIT_WARNING_Y } from '../../model/game/ExpansionPhysics';
 import { isDangerousFish } from '../../model/game/ExpansionAdventure';
 import { ExpansionViewModel } from '../../viewmodel/ExpansionViewModel';
 import { Haptics } from '../../common/Haptics';
+import { HarmonyMotion } from '../../common/HarmonyMotion';
+import { GameKeyAction, mapGameKey } from '../../common/GameKeyMapper';
 import { ExpansionRenderPiece } from '../../viewmodel/ExpansionRenderPiece';
 import { GameHeader } from '../../components/GameHeader';
 import { GameResultDialog } from '../../components/GameResultDialog';
@@ -36,12 +38,15 @@ import { ExpansionBrainBoard } from './ExpansionBrainBoard';
 import { ExpansionLifeBoard } from './ExpansionLifeBoard';
 import { ExpansionArt } from '../../common/ExpansionArt';
 import { ExpansionBackdrop } from './ExpansionBackdrop';
+import { ExpansionArenaCanvas } from '../../components/ExpansionArenaCanvas';
 import { GameArtTile } from '../../components/GameArtTile';
 import { ExpansionFeedback } from '../../components/ExpansionFeedback';
 import { ToyPuzzleBoard } from '../../components/ToyPuzzleBoard';
 import { ToyBlackholeStage } from '../../components/ToyBlackholeStage';
 import { BlackholeLevels } from '../../model/game/ToyLevelRules';
 import { SOKOBAN_LEVELS } from '../../model/game/SokobanLevels';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
+import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
 
 @ComponentV2
 export struct ExpansionPage {
@@ -56,19 +61,30 @@ export struct ExpansionPage {
   private screwBoardMinHeight: number = 260;
   private chaseControlsReserve: number = 190;
 
-  @Monitor('vm.isFinished', 'vm.confirmExit', 'vm.paused')
+  @Monitor('vm.isFinished', 'vm.confirmExit', 'vm.paused', 'vm.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.vm); }
 
   aboutToAppear(): void {
-    const host = this.getUIContext().getHostContext();
-    if (host) {
-      this.screwControlsReserve = host.resourceManager.getNumber($r('app.float.toy_screw_controls_reserve').id);
-      this.screwBoardMinHeight = host.resourceManager.getNumber($r('app.float.toy_screw_board_min_height').id);
-      this.chaseControlsReserve = host.resourceManager.getNumber($r('app.float.toy_chase_controls_reserve').id);
-    }
+    const context = this.getUIContext();
+    this.screwControlsReserve = HarmonyMotion.vp(context, $r('app.float.toy_screw_controls_reserve'), 228);
+    this.screwBoardMinHeight = HarmonyMotion.vp(context, $r('app.float.toy_screw_board_min_height'), 260);
+    this.chaseControlsReserve = HarmonyMotion.vp(context, $r('app.float.toy_chase_controls_reserve'), 190);
     this.game = GameDataManager.getGameById(this.gameId);
-    this.vm.init(this.gameId, new DisplayFrameLoop(this.getUIContext())); GameLifecycleBus.attach(this.vm);
-    if (!GameSessionTransfer.restore(this.vm)) { this.vm.startGame(); }
+    this.vm.init(this.gameId, new DisplayFrameLoop(this.getUIContext()));
+    this.vm.useTaskpoolForAi = true;
+    GameLifecycleBus.attach(this.vm);
+    const daily: DailyChallengeSpec | null = dailyChallengeSession.take(this.gameId);
+    if (daily !== null) {
+      this.vm.startDailyChallenge(daily);
+    } else {
+      const continued: boolean = GameSessionTransfer.restore(this.vm);
+      if (continued || this.vm.offerSavedGame()) {
+        if (widgetLaunch.takeResume(this.gameId)) { this.vm.continueSavedGame(); }
+      } else {
+        widgetLaunch.takeResume(this.gameId);
+        this.vm.startGameAsync();
+      }
+    }
     this.playTimeStateChanged();
   }
   aboutToDisappear(): void { GameLifecycleBus.detach(this.vm); this.vm.dispose(); }
@@ -120,8 +136,16 @@ export struct ExpansionPage {
           showScore: this.vm.sokobanLevel === 0, scoreValue: this.vm.state.score, subtitle: $r('app.string.sokoban_level_number', this.vm.sokobanLevel),
           highScoreValue: this.vm.modeHighScore, showPause: this.vm.realtime() || this.vm.hasComputerOpponent(), isPaused: this.vm.paused,
           showDifficulty: this.vm.sokobanLevel === 0 && hasDifficultyRules(this.vm.modeId),
-          difficulty: this.vm.difficulty, onDifficultyChange: (d: GameDifficulty) => { this.vm.changeDifficulty(d); },
-          onPauseToggle: () => { this.vm.togglePause(); }, onBack: () => { this.requestExit(); }, onRestart: () => { this.vm.startGame(); } })
+          difficulty: this.vm.difficulty, onDifficultyChange: (d: GameDifficulty) => {
+            if (this.gameId === 'screwout' && d === GameDifficulty.HARD && this.vm.sokobanLevel === 0) {
+              this.vm.difficulty = d;
+              GameDataManager.rememberGameDifficulty(this.gameId, d);
+              this.vm.startGameAsync();
+            } else {
+              this.vm.changeDifficulty(d);
+            }
+          },
+          onPauseToggle: () => { this.vm.togglePause(); }, onBack: () => { this.requestExit(); }, onRestart: () => { this.vm.startGameAsync(); } })
   }
 
   @Builder
@@ -132,7 +156,9 @@ export struct ExpansionPage {
           hasProgress: this.vm.hasProgress(), onChange: (mode: string) => { this.vm.changeMode(mode); } })
         if (this.vm.hasComputerOpponent() && this.vm.state.outcome === 0) {
           ComputerOpponentPanel({ gameId: this.gameId, thinking: this.vm.computerThinking,
-            player: this.vm.computerPlayer, difficulty: this.vm.difficulty })
+            player: this.vm.computerPlayer, difficulty: this.vm.difficulty,
+            playAsBlack: this.vm.chessPlayAsBlack,
+            onToggleSide: (black: boolean) => { this.vm.setChessPlayAsBlack(black); } })
         }
         this.Status()
         if (BRAIN_IDS.includes(this.vm.modeId)) { ExpansionBrainBoard({ gameId: this.vm.modeId, vm: this.vm, beatAreaLimit: this.contentHeight * 0.52 * 360 / 460 }) }
@@ -193,7 +219,10 @@ export struct ExpansionPage {
   SokobanResult() {
     GameResultDialog({ shareGameId: this.gameId, title: this.vm.sokobanLevel === SOKOBAN_LEVELS.length ?
       $r('app.string.sokoban_all_cleared', SOKOBAN_LEVELS.length) : $r('app.string.sokoban_level_cleared', this.vm.sokobanLevel),
-      detail: $r('app.string.result_detail_steps_complete_format', this.vm.state.moves), showDetail: true,
+      detail: $r('app.string.sokoban_result_stars',
+        '★'.repeat(this.vm.sokobanStarsEarned) + '☆'.repeat(3 - this.vm.sokobanStarsEarned),
+        this.vm.state.moves, this.vm.sokobanPushes(), SOKOBAN_LEVELS[this.vm.sokobanLevel - 1].minPushes),
+      showDetail: true,
       primaryText: this.vm.sokobanLevel < SOKOBAN_LEVELS.length ? $r('app.string.sokoban_next_level') : $r('app.string.sokoban_retry_level'),
       onPrimary: () => {
         if (this.vm.sokobanLevel < SOKOBAN_LEVELS.length) { this.vm.selectSokobanLevel(this.vm.sokobanLevel + 1); }
@@ -204,10 +233,79 @@ export struct ExpansionPage {
       cardStyle: true, celebrate: true })
   }
 
+  handleKeyEvent(event: KeyEvent): boolean {
+    if (event.type !== KeyType.Down) { return false; }
+    const action: GameKeyAction = mapGameKey(event.keyCode);
+    if (action === GameKeyAction.PAUSE) {
+      if (this.vm.realtime() || this.vm.hasComputerOpponent()) { this.vm.togglePause(); return true; }
+      return false;
+    }
+    if (action === GameKeyAction.UNDO) {
+      if (!this.vm.realtime() && this.vm.canUndo) { this.vm.undo(); return true; }
+      return false;
+    }
+    if (this.gameId === 'sokoban') {
+      if (action === GameKeyAction.UP) { this.vm.tap(0); return true; }
+      if (action === GameKeyAction.RIGHT) { this.vm.tap(1); return true; }
+      if (action === GameKeyAction.DOWN) { this.vm.tap(2); return true; }
+      if (action === GameKeyAction.LEFT) { this.vm.tap(3); return true; }
+      return false;
+    }
+    if (this.vm.modeId === 'runner') {
+      if (action === GameKeyAction.LEFT) { this.vm.tap(0); return true; }
+      if (action === GameKeyAction.RIGHT) { this.vm.tap(1); return true; }
+      if (action === GameKeyAction.CONFIRM && this.vm.state.phase === 0) { this.vm.activate(); return true; }
+      return false;
+    }
+    if (this.gameId === 'flappy') {
+      if (action === GameKeyAction.CONFIRM || action === GameKeyAction.UP) {
+        if (this.vm.state.phase === 0) { this.vm.activate(); } else { this.vm.tap(0); }
+        return true;
+      }
+      return false;
+    }
+    if (this.gameId === 'platformer') {
+      if (action === GameKeyAction.LEFT) { this.vm.tap(0); return true; }
+      if (action === GameKeyAction.RIGHT) { this.vm.tap(1); return true; }
+      if (action === GameKeyAction.UP || action === GameKeyAction.CONFIRM) { this.vm.tap(2); return true; }
+      return false;
+    }
+    if (this.gameId === 'grapple') {
+      if (action === GameKeyAction.CONFIRM || action === GameKeyAction.UP) {
+        this.vm.tap(this.vm.state.selected >= 0 ? 1 : 0);
+        return true;
+      }
+      return false;
+    }
+    if (this.vm.modeId === 'beatjump') {
+      if (action === GameKeyAction.LEFT) { this.vm.tap(0); return true; }
+      if (action === GameKeyAction.DOWN || action === GameKeyAction.CONFIRM) { this.vm.tap(1); return true; }
+      if (action === GameKeyAction.RIGHT) { this.vm.tap(2); return true; }
+      return false;
+    }
+    if (this.gameId === 'drift') {
+      if (action === GameKeyAction.CONFIRM || action === GameKeyAction.UP) {
+        if (this.vm.state.phase === 0) { this.vm.activate(); } else { this.vm.tap(0); }
+        return true;
+      }
+    }
+    return false;
+  }
+
   @Builder
   PageContent() {
     Stack() {
       Column() {
+        if (this.vm.dailyChallengeDate.length > 0) {
+          Text(this.vm.dailyChallengeCompleted
+            ? $r('app.string.daily_challenge_pill_done', this.vm.dailyChallengeDate)
+            : $r('app.string.daily_challenge_pill_win', this.vm.dailyChallengeDate))
+            .fontSize(FontTokens.sizeCaption).fontWeight(FontWeight.Medium)
+            .fontColor(this.vm.dailyChallengeCompleted ? SemanticColors.successText : SemanticColors.primary)
+            .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+            .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.full)
+            .margin({ top: SpacingTokens.xs }).id('expansion-daily-pill')
+        }
         if (this.gameId === 'sokoban') {
           SokobanPlayArea({ vm: this.vm })
             .bindContentCover(this.vm.sokobanLevel > 0 && this.vm.state.outcome === 1, this.SokobanResult, {
@@ -223,25 +321,44 @@ export struct ExpansionPage {
           ExpansionFeedback({ vm: this.vm })
         }.width('100%').height('100%').padding({ top: $r('app.float.art_feedback_top') }).hitTestBehavior(HitTestMode.None)
       }
-      if (this.vm.paused) {
+      if (this.vm.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.vm.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.vm.startGame(); }
+        })
+      }
+      if (this.vm.paused && !this.vm.resumePending) {
         Column({ space: SpacingTokens.base }) {
           Text($r('app.string.expansion_paused')).fontSize(FontTokens.sizeTitle).fontColor(SemanticColors.textPrimary)
           Text($r('app.string.game_settings_paused_hint')).fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary)
         }.padding(SpacingTokens.xl).backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.xl)
       }
-      if (this.vm.sokobanLevel === 0 && this.vm.state.outcome !== 0 && !this.vm.chessAnimating) {
+      if (this.vm.sokobanLevel === 0 && this.vm.state.outcome !== 0 && !this.vm.chessAnimating && !this.vm.resumePending) {
         GameResultDialog({ shareGameId: this.gameId, title: this.resultTitle(),
           detail: $r('app.string.collection_score_result', this.vm.state.score), showDetail: true,
           primaryText: $r('app.string.result_play_again'), onPrimary: () => { this.vm.startGame(); },
-          showSecondary: true, secondaryText: this.gameId === 'buscolor' && this.vm.canUndo ? $r('app.string.expansion_undo') : $r('app.string.exit_confirm_leave'),
-          onSecondary: () => { if (this.gameId === 'buscolor' && this.vm.canUndo) { this.vm.undo(); } else { this.pathStack.pop(); } },
+          showSecondary: true, secondaryText: this.gameId === 'buscolor' && this.vm.state.outcome === 2 && this.vm.canUndo ? $r('app.string.expansion_undo') : $r('app.string.exit_confirm_leave'),
+          onSecondary: () => { if (this.gameId === 'buscolor' && this.vm.state.outcome === 2 && this.vm.canUndo) { this.vm.undo(); } else { this.pathStack.pop(); } },
           cardStyle: true, celebrate: this.vm.state.outcome === 1 && !this.vm.isDraw() })
       }
       if (this.vm.confirmExit) {
-        ExitConfirmDialog({ onConfirm: () => { this.vm.dismissExitConfirm(); this.pathStack.pop(); }, onCancel: () => { this.vm.dismissExitConfirm(); } })
+        ExitConfirmDialog({
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
+          onCancel: () => { this.vm.dismissExitConfirm(); }
+        })
       }
     }.width('100%').height('100%').backgroundColor(SemanticColors.bg)
-      .onAreaChange((oldArea: Area, area: Area) => { this.contentHeight = Number(area.height); })
+      .focusable(true).defaultFocus(true)
+      .onKeyEvent((event: KeyEvent): boolean => { return this.handleKeyEvent(event); })
+      .onAreaChange((oldArea: Area, area: Area) => {
+        const height: number = Number(area.height);
+        if (Number.isFinite(height) && height > 0) { this.contentHeight = height; }
+      })
   }
 
   build() {
@@ -274,18 +391,28 @@ export struct ExpansionPage {
         }
         if (['pingpong', 'airhockey'].includes(this.gameId)) { Text($r('app.string.expansion_match_score', this.vm.state.data[0], this.vm.state.data[1])).fontColor(SemanticColors.textPrimary) }
         if (['fruitslice', 'flappy'].includes(this.gameId)) { Text($r('app.string.expansion_progress', this.gameId === 'fruitslice' ? this.vm.state.moves : this.vm.state.cursor, this.vm.state.goal)).fontColor(SemanticColors.textPrimary) }
-        if (['platformer', 'grapple', 'hillclimb'].includes(this.gameId)) { Text($r('app.string.expansion_progress', Math.floor(this.vm.state.pieces[0].x), this.vm.state.goal)).fontColor(SemanticColors.textPrimary) }
-        if (this.gameId === 'platformer') {
+        if (['platformer', 'grapple', 'hillclimb'].includes(this.gameId) && this.vm.state.pieces.length > 0) {
+          Text($r('app.string.expansion_progress', Math.floor(this.vm.state.pieces[0].x), this.vm.state.goal)).fontColor(SemanticColors.textPrimary)
+        }
+        if (this.gameId === 'platformer' && this.vm.state.pieces.length > 0) {
           Progress({ value: this.vm.state.pieces[0].x, total: this.vm.state.goal, type: ProgressType.Linear })
             .width('70%').color(SemanticColors.primary).id('platformer-progress')
         }
+        if (this.gameId === 'hillclimb' && this.vm.state.data.length > 0) {
+          Text($r('app.string.hillclimb_fuel', this.vm.state.data[0])).id('hillclimb-fuel')
+            .fontColor(this.vm.state.data[0] <= 25 ? SemanticColors.errorText : SemanticColors.textSecondary)
+        }
         if (this.gameId === 'drift') { Text($r('app.string.expansion_time', Math.max(0, Math.ceil(this.vm.state.goal - this.vm.state.time)))).fontColor(SemanticColors.textPrimary) }
         if (this.gameId === 'fruitslice') {
-          Text($r('app.string.expansion_fruitslice_errors', this.vm.state.errors)).id('fruitslice-misses')
-            .fontSize(FontTokens.sizeBodyLarge).fontWeight(FontWeight.Medium)
-            .fontColor(this.vm.state.errors > 0 ? SemanticColors.errorText : SemanticColors.textPrimary)
-            .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.md)
-            .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+          Row({ space: SpacingTokens.sm }) {
+            Text($r('app.string.expansion_fruitslice_errors', this.vm.state.errors)).id('fruitslice-misses')
+              .fontSize(FontTokens.sizeBodyLarge).fontWeight(FontWeight.Medium)
+              .fontColor(this.vm.state.errors > 0 ? SemanticColors.errorText : SemanticColors.textPrimary)
+              .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.md)
+              .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+            Text($r('app.string.expansion_time', Math.max(0, Math.ceil(60 - this.vm.state.time)))).id('fruitslice-time')
+              .fontSize(FontTokens.sizeBody).fontColor(this.vm.state.time >= 45 ? SemanticColors.errorText : SemanticColors.textSecondary)
+          }
         }
       } else if (this.gameId === 'blockfit' || this.gameId === 'runner') {
         Text($r('app.string.expansion_target', this.vm.state.goal)).fontColor(SemanticColors.textPrimary)
@@ -416,7 +543,7 @@ export struct ExpansionPage {
       GameArtTile({ image: this.cellArt(index), available: this.depth(index) > 0,
         description: $r('app.string.expansion_cell', Math.floor(index / this.vm.state.cols) + 1, index % this.vm.state.cols + 1, this.cellText(index)),
         onTap: () => { this.vm.tap(index); } })
-        .width('92%').height('92%').margin({ bottom: (this.depth(index) - 1) * 2, right: (this.depth(index) - 1) * 2 })
+        .width('92%').height('92%').margin({ bottom: Math.max(0, this.depth(index) - 1) * 2, right: Math.max(0, this.depth(index) - 1) * 2 })
       if (this.depth(index) > 0) {
         Text($r('app.string.tilestack_depth', this.depth(index))).fontSize(FontTokens.sizeCaption)
           .fontColor(SemanticColors.textPrimary).backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.xs)
@@ -499,53 +626,14 @@ export struct ExpansionPage {
         Stack() {}.width('100%').height('100%').id('fisheat-field').hitTestBehavior(HitTestMode.None)
       }
       if (this.gameId === 'bubbleshooter') {
-        ForEach(range(120), (index: number) => {
-          Image(ExpansionArt.bubble(this.vm.state.board[index] - 1)).width(38 * this.arenaScale()).height(38 * this.arenaScale()).objectFit(ImageFit.Contain)
-            .translate({ x: (this.vm.bubbleX(index) - 19) * this.arenaScale(), y: (this.vm.bubbleY(index) - 19) * this.arenaScale() })
-            .opacity(this.vm.state.board[index] > 0 ? 1 : 0).hitTestBehavior(HitTestMode.None)
-        }, (index: number) => index.toString())
         Stack() {}.width('100%').height('100%').id('bubble-target-area').hitTestBehavior(HitTestMode.None)
-        Stack() {
-          Stack() {}.width('100%').height('100%').backgroundColor(SemanticColors.surfaceHover)
-            .borderRadius(RadiusTokens.full).border({ width: 2, color: SemanticColors.textSecondary })
-          if (this.vm.state.pieces.length === 0) {
-            Image(ExpansionArt.bubble(this.vm.state.next - 1)).width('86%').height('86%').objectFit(ImageFit.Contain)
-              .accessibilityText($r('app.string.expansion_next_ball'))
-          }
-        }.width(46 * this.arenaScale()).height(46 * this.arenaScale())
-          .translate({ x: 157 * this.arenaScale(), y: 412 * this.arenaScale() }).hitTestBehavior(HitTestMode.None)
       } else if (this.gameId === 'fruitmerge') {
         Stack() {}.width('100%').height('100%').id('fruitmerge-field').hitTestBehavior(HitTestMode.None)
         Text($r('app.string.expansion_warning')).width('100%').fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.warningText)
           .translate({ y: (FRUIT_WARNING_Y - 24) * this.arenaScale() }).hitTestBehavior(HitTestMode.None)
-        Text('').width('100%').height(1).backgroundColor(SemanticColors.warning)
-          .translate({ y: FRUIT_WARNING_Y * this.arenaScale() }).hitTestBehavior(HitTestMode.None)
       }
-      ForEach(this.vm.worldPieces, (rendered: ExpansionRenderPiece) => {
-        if (this.gameId === 'fisheat' && rendered.piece.kind === 10) {
-          Stack() {}.width((rendered.piece.r * 2 + 8) * this.arenaScale()).height((rendered.piece.r * 2 + 8) * this.arenaScale())
-            .border({ width: 2, color: $r('app.color.toy_screw_gold') }).borderRadius(RadiusTokens.full)
-            .translate({ x: (rendered.piece.x - rendered.piece.r - 4) * this.arenaScale(), y: (rendered.piece.y - rendered.piece.r - 4) * this.arenaScale() })
-            .id('fisheat-player').hitTestBehavior(HitTestMode.None)
-        } else if (this.gameId === 'fisheat' && isDangerousFish(this.vm.state.pieces[0].r, rendered.piece.r)) {
-          Stack() {}.width((rendered.piece.r * 2 + 6) * this.arenaScale()).height((rendered.piece.r * 2 + 6) * this.arenaScale())
-            .border({ width: 2, color: SemanticColors.errorText, style: BorderStyle.Dashed }).borderRadius(RadiusTokens.full)
-            .translate({ x: (rendered.piece.x - rendered.piece.r - 3) * this.arenaScale(), y: (rendered.piece.y - rendered.piece.r - 3) * this.arenaScale() })
-            .id('fisheat-danger-' + rendered.id).hitTestBehavior(HitTestMode.None)
-        }
-        if (this.gameId === 'runner') {
-          Image(ExpansionArt.piece(this.gameId, rendered.piece)).objectFit(ImageFit.Contain)
-            .width(rendered.piece.r * 2 * this.arenaScale()).height(rendered.piece.r * 2 * this.arenaScale())
-            .translate({ x: (rendered.piece.x - rendered.piece.r) * this.arenaScale(), y: (rendered.piece.y - rendered.piece.r) * this.arenaScale() })
-            .id(rendered.piece.kind === 6 ? 'runner-character' : (rendered.piece.color === 1 ? 'runner-coin-' : 'runner-obstacle-') + rendered.id)
-            .hitTestBehavior(HitTestMode.None)
-        } else {
-          Image(ExpansionArt.piece(this.gameId, rendered.piece)).objectFit(ImageFit.Contain)
-            .width(this.arenaRadius(rendered.piece) * 2 * this.arenaScale()).height(this.arenaRadius(rendered.piece) * 2 * this.arenaScale())
-            .scale({ x: (this.gameId === 'fisheat' && rendered.piece.vx < 0 ? -1 : 1) * rendered.piece.r / this.arenaRadius(rendered.piece), y: rendered.piece.r / this.arenaRadius(rendered.piece) })
-            .translate({ x: (rendered.piece.x - this.arenaRadius(rendered.piece)) * this.arenaScale(), y: (rendered.piece.y - this.arenaRadius(rendered.piece)) * this.arenaScale() }).hitTestBehavior(HitTestMode.None)
-        }
-      }, (rendered: ExpansionRenderPiece) => rendered.id.toString())
+      ExpansionArenaCanvas({ gameId: this.gameId, vm: this.vm, arenaWidth: this.arenaWidth })
+        .width('100%').height('100%').hitTestBehavior(HitTestMode.None)
     }.width('100%').aspectRatio(360 / 460).backgroundColor(SemanticColors.boardBg).borderRadius(RadiusTokens.base).clip(true)
       .onAreaChange((previous: Area, current: Area) => { this.measureArena(current); })
       .onTouch((event: TouchEvent) => {

@@ -88,7 +88,7 @@ export class DriftLevels {
     const car: ExpansionPiece = s.pieces[0]; const center: number = DriftLevels.center(s, s.time);
     const ramp: number = DriftLevels.modern(s) ? Math.min(1, 0.35 + s.time * 0.65) : 1;
     car.x += car.vx * ramp * dt; s.data[2] = Math.round(center);
-    const footprint: number = DriftLevels.modern(s) ? car.r : 0;
+    const footprint: number = DriftLevels.modern(s) ? 15 : 0;
     if (Math.abs(car.x - center) + footprint > DriftLevels.halfWidth(s)) { s.outcome = 2; }
     else if (s.time >= s.goal) { s.outcome = 1; }
     s.score = Math.floor(Math.min(s.time, s.goal) * 50);

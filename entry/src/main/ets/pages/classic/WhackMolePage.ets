@@ -13,6 +13,7 @@ import { GameDifficulty, GameStatus } from '../../common/GameConstants';
 import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { range } from '../../common/Range';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { Haptics } from '../../common/Haptics';
@@ -32,7 +33,7 @@ export struct WhackMolePage {
   @Local a11yHasMole: string = '';
   @Local a11yEmpty: string = '';
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit')
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
@@ -43,7 +44,12 @@ export struct WhackMolePage {
       this.a11yEmpty = resolveString($r('app.string.a11y_whack_empty'), context);
     }
     GameLifecycleBus.attach(this.viewModel);
-    GameSessionTransfer.restore(this.viewModel);
+    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+    if (continued || this.viewModel.offerSavedGame()) {
+      if (widgetLaunch.takeResume('whackmole')) { this.viewModel.continueSavedGame(); }
+    } else {
+      widgetLaunch.takeResume('whackmole');
+    }
     this.playTimeStateChanged();
   }
 
@@ -143,7 +149,18 @@ export struct WhackMolePage {
           .onAreaChange((oldValue: Area, newValue: Area) => { this.updateHoleSize(newValue); })
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom + SpacingTokens.base, left: SpacingTokens.sm, right: SpacingTokens.sm })
 
-      if (this.viewModel.status === GameStatus.OVER) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.status === GameStatus.OVER && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'whackmole',
           symbol: $r('sys.symbol.star_fill'),
           symbolColor: SemanticColors.warning,
@@ -161,9 +178,8 @@ export struct WhackMolePage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }

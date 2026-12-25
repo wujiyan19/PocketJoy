@@ -13,6 +13,14 @@ export struct ExpansionMatchingBoard {
   @Param gameId: string = '';
   @Param vm: ExpansionViewModel = new ExpansionViewModel();
   @Local boardWidth: number = 320;
+  @Local mahjongFaceLabels: string[] = ['', '', '', '', ''];
+
+  aboutToAppear(): void {
+    const context = this.getUIContext().getHostContext();
+    const faces: Resource[] = [$r('app.string.mahjong_pair_face_1'), $r('app.string.mahjong_pair_face_2'), $r('app.string.mahjong_pair_face_3'),
+      $r('app.string.mahjong_pair_face_4'), $r('app.string.mahjong_pair_face_5')];
+    this.mahjongFaceLabels = faces.map((res: Resource): string => resolveString(res, context));
+  }
   color(value: number): Resource {
     const palette: Resource[] = [$r('app.color.expansion_color_1'), $r('app.color.expansion_color_2'), $r('app.color.expansion_color_3'),
       $r('app.color.expansion_color_4'), $r('app.color.expansion_color_5'), $r('app.color.expansion_color_6')];
@@ -95,7 +103,7 @@ export struct ExpansionMatchingBoard {
               .id('mahjong-face-' + rendered.id).accessibilityLevel('no').hitTestBehavior(HitTestMode.None)
             Button({ type: ButtonType.Normal }) {}.width('100%').height('100%').padding(0).backgroundColor(Color.Transparent)
               .enabled(this.vm.tileFree(rendered.id)).id('mahjong-pair-' + rendered.id)
-              .accessibilityText($r('app.string.expansion_mahjong_tile', rendered.id + 1, resolveString(this.mahjongFace(rendered.piece.color), this.getUIContext().getHostContext()), rendered.piece.owner + 1))
+              .accessibilityText($r('app.string.expansion_mahjong_tile', rendered.id + 1, this.mahjongFaceLabels[rendered.piece.color - 1] ?? '', rendered.piece.owner + 1))
               .onClick(() => { this.vm.tap(rendered.id); })
           }.width(this.unit() - 7).height(this.unit() - 7).id('mahjong-surface-' + rendered.id)
             .backgroundColor(this.vm.tileFree(rendered.id) ? $r('app.color.mahjong_pair_face') : $r('app.color.mahjong_locked_face')).borderRadius(RadiusTokens.xs)

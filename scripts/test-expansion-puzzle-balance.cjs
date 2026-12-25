@@ -94,7 +94,7 @@ test('a saved group-clear game continues with its original target', () => {
 });
 
 for (const sample of [
-  { id: 'watersort', seed: 18, level: 2, pairs: [[5,2], [1,4], [0,5]] },
+  { id: 'watersort', seed: 18, level: 2, pairs: [[1,4], [2,5], [6,2]] },
   { id: 'mahjongsolitaire', seed: 31, level: 1, pairs: [[12,31], [6,24], [18,25], [19,30], [0,20], [1,11],
     [17,28], [2,7], [3,27], [5,21], [23,26], [13,16], [15,22], [4,8], [9,10]] }
 ]) {

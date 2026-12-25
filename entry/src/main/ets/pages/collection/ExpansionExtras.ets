@@ -8,8 +8,23 @@ import { ExpansionArt } from '../../common/ExpansionArt';
 export struct ExpansionExtras {
   @Param gameId: string = '';
   @Param vm: ExpansionViewModel = new ExpansionViewModel();
+  private lastTapCard: number = -1;
+  private lastTapAt: number = 0;
+  private handleCardTap(card: number): void {
+    if (this.vm.state.pieces[card].w === 0) { this.vm.tap(card); return; }
+    const now: number = Date.now();
+    if (this.lastTapCard === card && now - this.lastTapAt < 320) {
+      this.lastTapCard = -1;
+      this.lastTapAt = 0;
+      this.vm.tap(120 + card);
+      return;
+    }
+    this.lastTapCard = card;
+    this.lastTapAt = now;
+    this.vm.tap(card);
+  }
   cardText(card: number): string {
-    if (this.vm.state.pieces[card].w === 0) { return '▧'; }
+    if (this.vm.state.pieces[card].w === 0) { return ''; }
     const rank: number = card % 13; return ['♤', '♡', '♢', '♧'][Math.floor(card / 13)] + ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][rank];
   }
   cardColor(card: number): Resource {
@@ -26,7 +41,7 @@ export struct ExpansionExtras {
         Row({ space: SpacingTokens.xs }) {
           ForEach(range(4), (lane: number) => {
             Button($r('app.string.expansion_key', lane + 1)).layoutWeight(1).height($r('app.float.expansion_control_height')).id('rhythm-key-' + lane)
-              .onClick(() => { this.vm.tap(lane); })
+              .onTouch((event: TouchEvent) => { if (event.type === TouchType.Down) { this.vm.tap(lane); } })
           }, (lane: number) => lane.toString())
         }.width('100%')
       }
@@ -43,7 +58,7 @@ export struct ExpansionExtras {
       .backgroundImage(this.vm.state.pieces[card].w === 0 ? $r('app.media.exp_card_back') : $r('app.media.exp_card_front')).backgroundImageSize(ImageSize.Cover)
       .fontSize(FontTokens.sizeBody).fontColor(this.cardColor(card)).backgroundColor(SemanticColors.surface)
       .borderRadius(RadiusTokens.xs).border({ width: this.vm.state.selected === card ? 2 : 1, color: this.vm.state.selected === card ? SemanticColors.primary : SemanticColors.border })
-      .onClick(() => { this.vm.tap(card); })
+      .onClick(() => { this.handleCardTap(card); })
   }
   @Builder
   Solitaire() {
@@ -58,7 +73,13 @@ export struct ExpansionExtras {
             }, (card: number) => card.toString())
           } else { Text('○').fontColor(SemanticColors.textSecondary) }
         }.layoutWeight(1).height(45).borderRadius(RadiusTokens.xs).border({ width: 1, color: SemanticColors.border }).id('solitaire-waste')
-        Button($r('app.string.expansion_foundation')).layoutWeight(1).onClick(() => { this.vm.tap(101); })
+        if (this.vm.canAutoCompleteCards) {
+          Button($r('app.string.card_auto_complete')).layoutWeight(1).backgroundColor(SemanticColors.primary)
+            .fontColor(SemanticColors.textOnPrimary).id('solitaire-auto-complete')
+            .onClick(() => { this.vm.autoCompleteCards(); })
+        } else {
+          Button($r('app.string.expansion_foundation')).layoutWeight(1).onClick(() => { this.vm.tap(101); })
+        }
       }.width('100%')
       Row({ space: SpacingTokens.sm }) {
         ForEach(range(4), (suit: number) => {
@@ -74,7 +95,7 @@ export struct ExpansionExtras {
               .fontColor(SemanticColors.textSecondary).borderRadius(RadiusTokens.xs).onClick(() => { this.vm.tap(102 + col); })
             ForEach(this.vm.state.piles[2 + col].cards, (card: number, pos: number) => {
               Column() { this.Card(card) }.width('100%').translate({ y: pos * 28 })
-            }, (card: number) => card.toString())
+            }, (card: number, pos: number) => card.toString() + ':' + pos.toString())
           }.layoutWeight(1).height(this.tableauHeight())
         }, (col: number) => col.toString())
       }.width('100%')

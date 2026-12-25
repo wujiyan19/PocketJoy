@@ -1,7 +1,6 @@
 {
   "description": "Current desktop suites. Native build, rendering and device acceptance are separate checks.",
   "suites": [
-    "test-card-ai",
     "test-chess-ai",
     "test-classic-logic-audit",
     "test-collection",
@@ -18,13 +17,11 @@
     "test-performance",
     "test-play-history",
     "test-play-time",
-    "test-poker-ai",
     "test-single-player-catalog",
     "test-window-sizing",
     "test-world-piece-refresh",
     "test-local-game-saves",
     "test-daily-featured",
-    "test-line-rescue",
     "test-game-sounds",
     "test-data-recovery",
     "test-ui-iteration",
@@ -39,6 +36,11 @@
     "test-expansion-puzzle-balance",
     "test-action-physics",
     "test-review-fixes",
+    "test-audit-phase1-fixes",
+    "test-audit-phase2-route-a",
+    "test-v120-gameplay",
+    "test-v120-daily-and-backup",
+    "test-v120-canvas-and-taskpool",
     "test-lan-transport"
   ],
   "excludedSuites": [

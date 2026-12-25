@@ -14,6 +14,7 @@ import { RandomSource, RealRandom } from '../model/game/RandomSource';
 import { BrickBreakerRules, BrickLayout, BallState } from '../model/game/BrickBreakerModel';
 import { FrameLoop } from '../common/FrameLoop';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 
 const GAME_ID = 'brickbreaker';
 const PHYSICS_STEP_MS = 30; // 保留原球速与物理步长，显示位置按帧插值。
@@ -60,6 +61,8 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
   @Trace level: number = 1;
   @Trace status: GameStatus = GameStatus.IDLE;
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
   @Trace bricks: BrickViewData[] = [];
   @Trace ballX: number = 0;
   @Trace ballY: number = 0;
@@ -115,6 +118,9 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
     this.started = false;
     this.levelClearMsg = false;
     this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     this.paddleCenterX = BrickBreakerRules.GAME_WIDTH / 2;
     this.initLevel();
   }
@@ -158,7 +164,7 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
   }
 
   startTimer(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING || !this.started) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.started) { return; }
     this.frames?.start((deltaMs: number) => { this.advanceFrame(deltaMs); });
   }
 
@@ -205,6 +211,8 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
         this.nextLevel();
         return;
       }
+    } else if (result.wallBounced) {
+      gameSound.play(GAME_ID, GameSoundEvent.ACTION);
     }
 
     if (result.ballLost) {
@@ -253,7 +261,7 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
 
   /** 拖动挡板：centerX 为手指当前 X 位置（vp） */
   dragPaddle(centerX: number): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING) { return; }
     this.paddleCenterX = this.rules.clampPaddleCenter(centerX);
     // 球未发射时跟随挡板
     if (!this.started && this.status === GameStatus.PLAYING) {
@@ -264,7 +272,7 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
 
   /** 左按钮：挡板左移一个步长 */
   movePaddleLeft(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING) { return; }
     this.paddleCenterX = this.rules.clampPaddleCenter(this.paddleCenterX - BrickBreakerRules.PADDLE_STEP);
     if (!this.started && this.status === GameStatus.PLAYING) {
       this.ball.x = this.paddleCenterX;
@@ -274,7 +282,7 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
 
   /** 右按钮：挡板右移一个步长 */
   movePaddleRight(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING) { return; }
     this.paddleCenterX = this.rules.clampPaddleCenter(this.paddleCenterX + BrickBreakerRules.PADDLE_STEP);
     if (!this.started) {
       this.ball.x = this.paddleCenterX;
@@ -284,7 +292,7 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
 
   /** 发射球（首次操作触发） */
   launchBall(): void {
-    if (!this.started && this.appVisible && !this.confirmExit && this.status === GameStatus.PLAYING) {
+    if (!this.started && this.appVisible && !this.confirmExit && !this.resumePending && this.status === GameStatus.PLAYING) {
       this.previousBallX = this.ball.x;
       this.previousBallY = this.ball.y;
       this.accumulator = 0;
@@ -307,6 +315,7 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
   }
 
   private settleCurrentScore(): void {
+    if (this.resumePending || this.savedGameRevision !== GameDataManager.getSavedGameRevision()) { return; }
     if (this.score > 0) { GameDataManager.updateHighScore(GAME_ID, this.score); }
   }
 
@@ -315,6 +324,7 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
     this.cancelLevelTransition();
     this.status = GameStatus.OVER;
     this.stopTimer();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     if (this.score > this.highScore) { this.highScore = this.score; }
     GameDataManager.updateHighScore(GAME_ID, this.score);
   }
@@ -333,6 +343,8 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
       this.autoPaused = true;
       this.status = GameStatus.PAUSED;
     }
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -353,9 +365,11 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
   }
 
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED) {
       gameSound.stop(GAME_ID); this.confirmExit = true;
+      if (this.levelClearMsg) { this.cancelLevelTransition(); }
       this.stopTimer();
       return true;
     }
@@ -364,7 +378,11 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
 
   dismissExitConfirm(): void {
     this.confirmExit = false;
-    this.startTimer();
+    if (this.levelClearMsg && !this.autoPaused && this.appVisible) {
+      this.scheduleLevelTransition();
+    } else {
+      this.startTimer();
+    }
   }
 
   dispose(): void {
@@ -374,9 +392,35 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
     this.frames?.dispose();
     this.frames = null;
     this.settleCurrentScore();
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && this.started; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending && this.started; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.stopTimer();
+    this.cancelLevelTransition();
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    if (!this.resumePending) { return; }
+    this.resumePending = false;
+    if (this.levelClearMsg) {
+      this.scheduleLevelTransition();
+    } else if (this.status === GameStatus.PAUSED && this.started) {
+      this.status = GameStatus.PLAYING;
+      this.startTimer();
+    }
+  }
 
   hasProgress(): boolean { return this.started && this.status !== GameStatus.OVER; }
 
@@ -438,6 +482,8 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
       this.started = s.started;
       this.levelClearMsg = s.levelClearMsg;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       this.ball = new BallState(s.ball.x, s.ball.y, s.ball.vx, s.ball.vy, s.ball.radius);
       this.layouts = s.layouts.map((b: BrickLayout): BrickLayout => new BrickLayout(b.row, b.col, b.scoreValue));
       this.bricks = this.layouts.map((b: BrickLayout, i: number): BrickViewData => new BrickViewData(++this.brickIdCounter, b.row, b.col, b.scoreValue, s.bricksAlive[i]));

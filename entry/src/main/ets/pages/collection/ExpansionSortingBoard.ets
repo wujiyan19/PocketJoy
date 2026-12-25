@@ -1,17 +1,79 @@
 import { GameColorCue } from '../../common/GameColorCue';
 import { ExpansionViewModel } from '../../viewmodel/ExpansionViewModel';
-import { ExpansionRenderPiece } from '../../viewmodel/ExpansionRenderPiece';
 import { ExpansionPiece } from '../../model/game/ExpansionState';
 import { SemanticColors, FontTokens, SpacingTokens, RadiusTokens } from '../../common/DesignTokens';
 import { range } from '../../common/Range';
 import { ExpansionArt } from '../../common/ExpansionArt';
 import { ExpansionBackdrop } from './ExpansionBackdrop';
+import { CanvasSpriteCache } from '../../common/CanvasSpriteCache';
 
 @ComponentV2
 export struct ExpansionSortingBoard {
   @Param gameId: string = '';
   @Param vm: ExpansionViewModel = new ExpansionViewModel();
   @Local arenaWidth: number = 320;
+  private canvasSettings: RenderingContextSettings = new RenderingContextSettings(true);
+  private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.canvasSettings);
+  private canvasReady: boolean = false;
+  private sprites: CanvasSpriteCache = new CanvasSpriteCache();
+
+  aboutToDisappear(): void {
+    this.sprites.releaseAll();
+  }
+
+  @Monitor('vm.state', 'vm.dragging', 'arenaWidth')
+  drawKnots(): void {
+    if (this.gameId !== 'untangle' || !this.canvasReady) { return; }
+    const ctx: CanvasRenderingContext2D = this.canvasContext;
+    const scale: number = this.arenaScale();
+    const w: number = this.arenaWidth;
+    const h: number = 460 * scale;
+    const host = this.getUIContext().getHostContext();
+    ctx.clearRect(0, 0, w, h);
+
+    // Compute crossing edges ONCE per frame (fixes O(E^3) hot path down to O(E^2)).
+    const crossingSet: Set<number> = new Set<number>(this.vm.crossingEdges());
+    const primaryColor: string = this.sprites.getColor(host, SemanticColors.primary, '#0A59F7');
+    const warningColor: string = this.sprites.getColor(host, SemanticColors.warning, '#ED6F21');
+    const surfaceColor: string = this.sprites.getColor(host, SemanticColors.surface, '#FFFFFF');
+    const textOnPrimary: string = this.sprites.getColor(host, SemanticColors.textOnPrimary, '#FFFFFF');
+
+    const board: number[] = this.vm.state.board;
+    const pieces: ExpansionPiece[] = this.vm.state.pieces;
+    for (let i: number = 0; i + 1 < board.length; i += 2) {
+      const a: number = board[i];
+      const b: number = board[i + 1];
+      if (a < 0 || a >= pieces.length || b < 0 || b >= pieces.length) { continue; }
+      const touchesSelected: boolean = this.vm.dragging &&
+        (a === this.vm.state.selected || b === this.vm.state.selected);
+      ctx.beginPath();
+      ctx.moveTo(pieces[a].x * scale, pieces[a].y * scale);
+      ctx.lineTo(pieces[b].x * scale, pieces[b].y * scale);
+      ctx.strokeStyle = crossingSet.has(i) ? warningColor : primaryColor;
+      ctx.lineWidth = touchesSelected ? 6 : 3;
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fontSize: number = Math.max(FontTokens.sizeBodyLarge, Math.min(FontTokens.sizeTitle, Math.round(SpacingTokens.lg * scale)));
+    ctx.font = 'bold ' + fontSize.toString() + 'vp sans-serif';
+    for (let i: number = 0; i < pieces.length; i++) {
+      const p: ExpansionPiece = pieces[i];
+      const radius: number = this.knotDiameter(p) * scale / 2;
+      const cx: number = p.x * scale;
+      const cy: number = p.y * scale;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = primaryColor;
+      ctx.fill();
+      ctx.strokeStyle = this.vm.state.selected === p.id ? warningColor : surfaceColor;
+      ctx.lineWidth = this.vm.state.selected === p.id ? 3 : 1;
+      ctx.stroke();
+      ctx.fillStyle = textOnPrimary;
+      ctx.fillText((p.id + 1).toString(), cx, cy);
+    }
+  }
   color(value: number): Resource {
     const palette: Resource[] = [$r('app.color.expansion_color_1'), $r('app.color.expansion_color_2'), $r('app.color.expansion_color_3'),
       $r('app.color.expansion_color_4'), $r('app.color.expansion_color_5'), $r('app.color.expansion_color_6')];
@@ -120,23 +182,14 @@ export struct ExpansionSortingBoard {
   Knots() {
     Stack({ alignContent: Alignment.TopStart }) {
       ExpansionBackdrop(this.gameId)
-      ForEach(range(this.vm.state.board.length / 2), (edge: number) => {
-        Line().width('100%').height('100%').startPoint(this.point(this.vm.state.board[edge * 2])).endPoint(this.point(this.vm.state.board[edge * 2 + 1]))
-          .strokeWidth(this.vm.dragging && (this.vm.state.board[edge * 2] === this.vm.state.selected ||
-            this.vm.state.board[edge * 2 + 1] === this.vm.state.selected) ? 6 : 3)
-          .stroke(this.vm.crossingEdges().includes(edge * 2) ? SemanticColors.warning : SemanticColors.primary)
-          .hitTestBehavior(HitTestMode.None)
-      }, (edge: number) => edge.toString())
-      ForEach(this.vm.worldPieces, (rendered: ExpansionRenderPiece) => {
-        Stack() {
-          Text((rendered.id + 1).toString()).width(this.knotDiameter(rendered.piece) * this.arenaScale()).aspectRatio(1).textAlign(TextAlign.Center)
-            .fontSize(Math.max(FontTokens.sizeBodyLarge, Math.min(FontTokens.sizeTitle, SpacingTokens.lg * this.arenaScale())))
-            .fontWeight(FontWeight.Bold).fontColor(SemanticColors.textOnPrimary).backgroundColor(SemanticColors.primary)
-            .borderRadius(RadiusTokens.full).border({ width: this.vm.state.selected === rendered.id ? 3 : 1, color: this.vm.state.selected === rendered.id ? SemanticColors.warning : SemanticColors.surface })
-            .id('knot-node-' + rendered.id).accessibilityText($r('app.string.expansion_node', rendered.id + 1))
-        }.width(42 * this.arenaScale()).height(42 * this.arenaScale())
-          .translate({ x: (rendered.piece.x - 21) * this.arenaScale(), y: (rendered.piece.y - 21) * this.arenaScale() }).hitTestBehavior(HitTestMode.None)
-      }, (rendered: ExpansionRenderPiece) => rendered.id.toString())
+      Canvas(this.canvasContext)
+        .width('100%')
+        .height('100%')
+        .hitTestBehavior(HitTestMode.None)
+        .onReady(() => {
+          this.canvasReady = true;
+          this.drawKnots();
+        })
     }.width('100%').aspectRatio(360 / 460).backgroundColor(SemanticColors.boardBg).borderRadius(RadiusTokens.base).clip(true)
       .id('knot-board').onAreaChange((oldArea: Area, area: Area) => { this.measure(area); }).onTouch((event: TouchEvent) => { this.touch(event); })
   }

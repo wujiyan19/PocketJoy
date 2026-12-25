@@ -42,12 +42,6 @@ export class ExpansionAdventure {
     if (s.id === 'sokoban') {
       if (s.sokobanLevel !== undefined) { this.loadWarehouse(s, SOKOBAN_LEVELS[s.sokobanLevel - 1].rows); }
       else { this.makeWarehouse(s); }
-    } else if (s.id === 'pipes') { this.makePipes(s);
-    } else if (s.id === 'differences') {
-      s.cols = 5; s.rows = 5; s.board = new Array<number>(25).fill(0).map(() => 1 + this.pick(6));
-      const candidates: number[] = new Array<number>(25).fill(0).map((v: number, i: number) => i);
-      for (let i: number = 0; i < 3 + s.level; i++) { const at: number = this.pick(candidates.length); s.target.push(candidates[at]); candidates.splice(at, 1); }
-      s.goal = s.target.length;
     } else if (s.id === 'runner') {
       s.goal = 600 + 300 * s.level; s.cursor = 1;
       const runner: ExpansionPiece = new ExpansionPiece(); runner.id = s.serial++; runner.kind = 6; runner.x = 180; runner.y = 388; runner.r = 20; s.pieces.push(runner);
@@ -82,9 +76,10 @@ export class ExpansionAdventure {
       }
     }
     s.goal = s.pieces.length;
+    s.data = [0];
   }
   private makeWarehouse(s: ExpansionState): void {
-    s.cols = 7; s.rows = 7; s.board = new Array<number>(49).fill(0);
+    s.cols = 7; s.rows = 7; s.board = new Array<number>(49).fill(0); s.data = [0];
     for (let i: number = 0; i < 49; i++) { if (i % 7 === 0 || i % 7 === 6 || i < 7 || i >= 42) { s.board[i] = 1; } }
     const goals: number[] = s.level === 0 ? [16, 31] : s.level === 1 ? [16, 18, 31] : [16, 18, 31, 37];
     s.variant = 1;
@@ -132,6 +127,8 @@ export class ExpansionAdventure {
       const next: number = this.neighbor(s, to, d);
       if (!this.canEnter(s, next, d) || warehouseBoxAt(s, next)) { return; }
       b.x = next % s.cols; b.y = Math.floor(next / s.cols);
+      if (s.data.length === 0) { s.data = [0]; }
+      s.data[0]++;
     }
     s.cursor = to;
     s.moves++;
@@ -139,45 +136,8 @@ export class ExpansionAdventure {
     s.score = filled * 100;
     if (filled === s.pieces.length) { s.outcome = 1; s.score += Math.max(100, 1000 - s.moves * 3); }
   }
-  private makePipes(s: ExpansionState): void {
-    s.cols = 4 + s.level; s.rows = s.cols; const n: number = s.cols * s.rows;
-    s.target = new Array<number>(n).fill(0); const order: number[] = [];
-    const vertical: boolean = this.pick(2) === 1;
-    for (let row: number = 0; row < s.rows; row++) { for (let col: number = 0; col < s.cols; col++) {
-      const x: number = row % 2 === 0 ? col : s.cols - 1 - col; order.push(vertical ? x * s.cols + row : row * s.cols + x);
-    } }
-    for (let i: number = 0; i < order.length - 1; i++) {
-      const a: number = order[i]; const b: number = order[i + 1]; const d: number = b === a + 1 ? 1 : b === a - 1 ? 3 : b > a ? 2 : 0;
-      s.target[a] |= 1 << d; s.target[b] |= 1 << ((d + 2) % 4);
-    }
-    s.cursor = order[order.length - 1]; s.goal = n; s.board = s.target.map((value: number) => {
-      let rotated: number = value; const turns: number = 1 + this.pick(3); for (let i: number = 0; i < turns; i++) { rotated = this.rotate(rotated); } return rotated;
-    }); this.flow(s);
-  }
-  rotate(mask: number): number { return ((mask << 1) & 15) | (mask >> 3); }
-  flow(s: ExpansionState): void {
-    const reached: number[] = [0]; const seen: boolean[] = new Array<boolean>(s.board.length).fill(false); seen[0] = true;
-    let closed: boolean = true;
-    for (let q: number = 0; q < reached.length; q++) {
-      const at: number = reached[q];
-      for (let d: number = 0; d < 4; d++) {
-        if ((s.board[at] & (1 << d)) === 0) { continue; }
-        const next: number = this.neighbor(s, at, d);
-        if (next < 0 || (s.board[next] & (1 << ((d + 2) % 4))) === 0) { closed = false; continue; }
-        if (!seen[next]) { seen[next] = true; reached.push(next); }
-      }
-    }
-    s.tray = reached; s.score = reached.length * 20;
-    if (reached.length === s.board.length && closed && reached.includes(s.cursor)) { s.outcome = 1; }
-  }
   tap(s: ExpansionState, index: number): void {
     if (s.id === 'sokoban') { if (index < 4) { this.move(s, index); }
-    } else if (s.id === 'pipes') {
-      if (index >= s.board.length) { return; } s.board[index] = this.rotate(s.board[index]); s.moves++; this.flow(s);
-    } else if (s.id === 'differences') {
-      if (index >= s.board.length || s.tray.includes(index)) { return; }
-      if (s.target.includes(index)) { s.tray.push(index); s.score += 100; s.moves++; if (s.tray.length === s.target.length) { s.outcome = 1; } }
-      else { s.errors++; if (s.errors === 3) { s.outcome = 2; } }
     } else if (s.id === 'runner') {
       if (index === 0 || index === 1) { s.cursor = Math.max(0, Math.min(2, s.cursor + (index === 0 ? -1 : 1))); }
     }
@@ -224,7 +184,7 @@ export class ExpansionAdventure {
     }
     s.pieces = s.pieces.filter((item: ExpansionPiece) => item.alive);
     if (s.id === 'fisheat') { while (s.pieces.length < 15) { this.spawnFish(s); } }
-    if (s.moves >= s.goal && s.outcome === 0) { s.outcome = 1; }
+    if (s.moves >= s.goal && s.outcome === 0) { s.outcome = 1; s.score += Math.max(0, Math.floor(Math.max(0, 60 - s.time) * 10)); }
     if (s.id === 'blackhole' && s.outcome === 0 && s.time >= BlackholeLevels.limit(s)) { s.outcome = 2; }
   }
   private runStep(s: ExpansionState, dt: number): void {

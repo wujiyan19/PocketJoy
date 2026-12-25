@@ -17,6 +17,8 @@ import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
+import { GameKeyAction, mapGameKey } from '../../common/GameKeyMapper';
 import { SnakeCellData, SnakeCellKind, SnakeViewModel } from '../../viewmodel/SnakeViewModel';
 
 const COLS = 20;
@@ -30,7 +32,7 @@ export struct SnakeGamePage {
   @Local viewModel: SnakeViewModel = new SnakeViewModel();
   @Local cell: number = 16;
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.started')
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.started', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
@@ -38,7 +40,13 @@ export struct SnakeGamePage {
     // 挂到生命周期总线：切后台暂停/恢复、系统侧滑返回拦截都经总线转发
     // （页面 onPageHide/onPageShow 仅对 @Entry 生效，本页是 @ComponentV2，不可依赖）
     GameLifecycleBus.attach(this.viewModel);
-    if (!GameSessionTransfer.restore(this.viewModel)) { this.viewModel.startGame(); }
+    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+    if (continued || this.viewModel.offerSavedGame()) {
+      if (widgetLaunch.takeResume('snake')) { this.viewModel.continueSavedGame(); }
+    } else {
+      widgetLaunch.takeResume('snake');
+      this.viewModel.startGame();
+    }
     this.playTimeStateChanged();
   }
 
@@ -157,7 +165,18 @@ export struct SnakeGamePage {
         }.width('100%').padding({ bottom: SpacingTokens.sm })
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
 
-      if (this.viewModel.status === GameStatus.OVER) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.status === GameStatus.OVER && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'snake',
           symbol: $r('sys.symbol.star_fill'),
           symbolColor: SemanticColors.warning,
@@ -175,13 +194,23 @@ export struct SnakeGamePage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }
     }.width('100%').height('100%')
+      .focusable(true).defaultFocus(true)
+      .onKeyEvent((event: KeyEvent): boolean => {
+        if (event.type !== KeyType.Down) { return false; }
+        const action: GameKeyAction = mapGameKey(event.keyCode);
+        if (action === GameKeyAction.UP) { this.viewModel.turnUp(); return true; }
+        if (action === GameKeyAction.DOWN) { this.viewModel.turnDown(); return true; }
+        if (action === GameKeyAction.LEFT) { this.viewModel.turnLeft(); return true; }
+        if (action === GameKeyAction.RIGHT) { this.viewModel.turnRight(); return true; }
+        if (action === GameKeyAction.PAUSE || action === GameKeyAction.CONFIRM) { this.viewModel.togglePause(); return true; }
+        return false;
+      })
   }
 
   build() {

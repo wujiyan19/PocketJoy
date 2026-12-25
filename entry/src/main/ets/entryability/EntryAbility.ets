@@ -14,6 +14,9 @@ import { widgetLaunch } from '../widgets/WidgetLaunch';
 
 export default class EntryAbility extends UIAbility {
   private sounds: GameSoundPlayer = new GameSoundPlayer();
+  private mainWindow: window.Window | null = null;
+  private avoidAreaHandler: ((options: window.AvoidAreaOptions) => void) | null = null;
+  private windowSizeHandler: (() => void) | null = null;
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(0x0000, 'LittleGames', '%{public}s', 'onCreate');
     GameDataManager.init(this.context);
@@ -82,24 +85,42 @@ export default class EntryAbility extends UIAbility {
   private initWindowMetrics(windowStage: window.WindowStage): void {
     try {
       const win: window.Window = windowStage.getMainWindowSync();
+      this.mainWindow = win;
       SafeAreaInsets.updateFromWindow(win);
       ScreenUtils.updateFromWindow(win);
-      win.on('avoidAreaChange', (options: window.AvoidAreaOptions) => {
-        if (options.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+      const avoidHandler = (options: window.AvoidAreaOptions): void => {
+        if (options.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR ||
+          options.type === window.AvoidAreaType.TYPE_CUTOUT) {
           SafeAreaInsets.updateFromWindow(win);
         }
-      });
+      };
       // 分屏 / 自由窗口 / 折叠屏展开与旋转都会触发，保持宽度最新
-      win.on('windowSizeChange', () => {
+      const sizeHandler = (): void => {
         SafeAreaInsets.updateFromWindow(win);
         ScreenUtils.updateFromWindow(win);
-      });
+      };
+      this.avoidAreaHandler = avoidHandler;
+      this.windowSizeHandler = sizeHandler;
+      win.on('avoidAreaChange', avoidHandler);
+      win.on('windowSizeChange', sizeHandler);
     } catch (e) {
       hilog.error(0x0000, 'LittleGames', 'Failed to init window metrics');
     }
   }
 
   onWindowStageDestroy(): void {
+    const win: window.Window | null = this.mainWindow;
+    if (win !== null) {
+      try {
+        if (this.avoidAreaHandler !== null) { win.off('avoidAreaChange', this.avoidAreaHandler); }
+        if (this.windowSizeHandler !== null) { win.off('windowSizeChange', this.windowSizeHandler); }
+      } catch (e) {
+        hilog.warn(0x0000, 'LittleGames', 'Failed to detach window listeners');
+      }
+    }
+    this.mainWindow = null;
+    this.avoidAreaHandler = null;
+    this.windowSizeHandler = null;
     hilog.info(0x0000, 'LittleGames', '%{public}s', 'onWindowStageDestroy');
   }
 

@@ -1,0 +1,66 @@
+/** Pure static icon lookup shared by desktop cards without passing Resource through IPC JSON. */
+export function widgetGameIcon(gameId: string): Resource {
+  switch (gameId) {
+    case 'snake': return $r('app.media.game_snake');
+    case 'tetris': return $r('app.media.game_tetris');
+    case '2048': return $r('app.media.game_2048');
+    case 'whackmole': return $r('app.media.game_whackmole');
+    case 'minesweeper': return $r('app.media.game_minesweeper');
+    case 'sudoku': return $r('app.media.game_sudoku');
+    case 'slidepuzzle': return $r('app.media.game_slidepuzzle');
+    case 'klotski': return $r('app.media.game_klotski');
+    case 'guessnumber': return $r('app.media.game_guessnumber');
+    case 'memorycard': return $r('app.media.game_memorycard');
+    case 'brickbreaker': return $r('app.media.game_brickbreaker');
+    case 'match3': return $r('app.media.game_match3');
+    case 'lights': return $r('app.media.game_lights');
+    case 'flood': return $r('app.media.game_flood');
+    case 'maze': return $r('app.media.game_maze');
+    case 'hanoi': return $r('app.media.game_hanoi');
+    case 'peg': return $r('app.media.game_peg');
+    case 'nonogram': return $r('app.media.game_nonogram');
+    case 'arithmetic': return $r('app.media.game_arithmetic');
+    case 'schulte': return $r('app.media.game_schulte');
+    case 'memorysequence': return $r('app.media.game_memorysequence');
+    case 'reaction': return $r('app.media.game_reaction');
+    case 'blockfit': return $r('app.media.game_blockfit');
+    case 'tilestack': return $r('app.media.game_tilestack');
+    case 'bubbleshooter': return $r('app.media.game_bubbleshooter');
+    case 'fruitmerge': return $r('app.media.game_fruitmerge');
+    case 'watersort': return $r('app.media.game_watersort');
+    case 'arrowclear': return $r('app.media.game_arrowclear');
+    case 'screwout': return $r('app.media.game_screwout');
+    case 'parkingjam': return $r('app.media.game_parkingjam');
+    case 'runner': return $r('app.media.game_runner');
+    case 'blackhole': return $r('app.media.game_blackhole');
+    case 'fisheat': return $r('app.media.game_fisheat');
+    case 'sokoban': return $r('app.media.game_sokoban');
+    case 'solitaire': return $r('app.media.game_solitaire');
+    case 'rhythm': return $r('app.media.game_rhythm');
+    case 'linktiles': return $r('app.media.game_linktiles');
+    case 'mahjongsolitaire': return $r('app.media.game_mahjongsolitaire');
+    case 'groupclear': return $r('app.media.game_groupclear');
+    case 'buscolor': return $r('app.media.game_buscolor');
+    case 'untangle': return $r('app.media.game_untangle');
+    case 'platformer': return $r('app.media.game_platformer');
+    case 'grapple': return $r('app.media.game_grapple');
+    case 'flappy': return $r('app.media.game_flappy');
+    case 'fruitslice': return $r('app.media.game_fruitslice');
+    case 'rollingball': return $r('app.media.game_rollingball');
+    case 'shooter': return $r('app.media.game_shooter');
+    case 'tanks': return $r('app.media.game_tanks');
+    case 'survival': return $r('app.media.game_survival');
+    case 'pingpong': return $r('app.media.game_pingpong');
+    case 'drift': return $r('app.media.game_drift');
+    case 'hillclimb': return $r('app.media.game_hillclimb');
+    case 'airhockey': return $r('app.media.game_airhockey');
+    case 'xiangqi': return $r('app.media.game_xiangqi');
+    case 'chess': return $r('app.media.game_chess');
+    case 'spider': return $r('app.media.game_spider');
+    case 'freecell': return $r('app.media.game_freecell');
+    case 'picturepuzzle': return $r('app.media.game_picturepuzzle');
+    case 'melody': return $r('app.media.game_melody');
+    case 'fishing': return $r('app.media.game_fishing');
+    default: return $r('app.media.game_2048');
+  }
+}

@@ -11,16 +11,18 @@ import { ContinuationValidation as V } from '../common/GameSessionTransfer';
 import { GameDataManager } from '../model/GameData';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { MinesweeperRules, RevealResult } from '../model/game/MinesweeperModel';
-import { RandomSource, RealRandom } from '../model/game/RandomSource';
+import { RandomSource, RealRandom, SeededRandom } from '../model/game/RandomSource';
+import { DailyChallengeSpec } from '../common/DailyChallenge';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 
-const ROWS = 9;
-const COLS = 9;
 const GAME_ID = 'minesweeper';
 
 
 interface MinesweeperContinuationState {
   version: number;
+  rows?: number;
+  cols?: number;
   board: number[][];
   revealed: boolean[][];
   flagged: boolean[][];
@@ -41,12 +43,19 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
   @Trace status: GameStatus = GameStatus.PLAYING;
   @Trace flagCount: number = 0;
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
+  @Trace rowCount: number = 12;
+  @Trace colCount: number = 12;
   @Trace elapsed: number = 0;
   @Trace gameResult: boolean = false;
   /** 退出确认弹窗显隐（F2：对局中返回需确认） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  @Trace dailyChallengeDate: string = '';
+  @Trace dailyTargetScore: number = 0;
+  @Trace dailyChallengeCompleted: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
 
-  private rules: MinesweeperRules = new MinesweeperRules(ROWS, COLS);
+  private rules: MinesweeperRules = new MinesweeperRules(12, 12);
   private rng: RandomSource;
   private timer: number = -1;
   private startTime: number = 0;
@@ -58,15 +67,28 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   constructor(rng?: RandomSource) {
     this.rng = rng ?? new RealRandom();
+    this.rowCount = this.rowsFor(this.difficulty);
+    this.colCount = this.colsFor(this.difficulty);
+    this.rules = new MinesweeperRules(this.rowCount, this.colCount);
   }
 
-  rows(): number { return ROWS; }
-  cols(): number { return COLS; }
+  private rowsFor(d: GameDifficulty): number {
+    if (d === GameDifficulty.EASY) { return 9; }
+    if (d === GameDifficulty.HARD) { return 16; }
+    return 12;
+  }
+
+  private colsFor(d: GameDifficulty): number {
+    return this.rowsFor(d);
+  }
+
+  rows(): number { return this.rowCount; }
+  cols(): number { return this.colCount; }
 
   getMineCount(): number {
-    if (this.difficulty === GameDifficulty.EASY) { return 8; }
-    if (this.difficulty === GameDifficulty.HARD) { return 14; }
-    return 10;
+    if (this.difficulty === GameDifficulty.EASY) { return 10; }
+    if (this.difficulty === GameDifficulty.HARD) { return 45; }
+    return 24;
   }
 
   changeDifficulty(d: GameDifficulty): void {
@@ -76,9 +98,30 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
     this.startGame();
   }
 
-  newGame(): void {
+  startDailyChallenge(spec: DailyChallengeSpec): void {
+    this.rng = new SeededRandom(spec.seed);
+    this.difficulty = spec.difficulty;
+    this.dailyChallengeDate = spec.dateKey;
+    this.dailyTargetScore = spec.targetScore;
+    this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    this.newGame(true);
+  }
+
+  newGame(keepDaily: boolean = false): void {
     gameSound.stop(GAME_ID);
+    if (!keepDaily) {
+      this.dailyChallengeDate = '';
+      this.dailyTargetScore = 0;
+      this.dailyChallengeCompleted = false;
+    }
+    this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(GAME_ID, this.savedGameRevision); }
     GameDataManager.recordGameStarted(GAME_ID);
+    this.rowCount = this.rowsFor(this.difficulty);
+    this.colCount = this.colsFor(this.difficulty);
+    this.rules = new MinesweeperRules(this.rowCount, this.colCount);
     this.board = this.rules.emptyBoard();
     this.revealed = this.rules.emptyBool();
     this.flagged = this.rules.emptyBool();
@@ -94,7 +137,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   startGame(): void {
     gameSound.stop(GAME_ID);
-    this.newGame();
+    this.newGame(this.dailyChallengeDate.length > 0);
   }
 
   private stopTimer(): void {
@@ -121,7 +164,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   /** 可见且没有退出确认时恢复计时，保留暂停前不足一秒的时间。 */
   resumeTimer(): void {
-    if (!this.timerRunning || this.timer !== -1 || !this.appVisible || this.confirmExit ||
+    if (!this.timerRunning || this.timer !== -1 || !this.appVisible || this.confirmExit || this.resumePending ||
         this.status !== GameStatus.PLAYING) { return; }
     this.startTime = Date.now();
     this.timer = setInterval(() => {
@@ -138,7 +181,12 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
    * 直接破坏「用时越短分越高」的得分口径。
    */
   onAppHidden(): void {
-    gameSound.stop(GAME_ID); this.appVisible = false; this.pauseTimer(); }
+    gameSound.stop(GAME_ID); this.appVisible = false; this.pauseTimer();
+    if (this.dailyChallengeDate.length === 0) {
+      LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+        this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
+    }
+  }
   onAppShown(): void { this.appVisible = true; this.resumeTimer(); }
 
   /** 系统侧滑返回转发（NavDestination.onBackPressed）。进行中弹确认并拦截 */
@@ -148,6 +196,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   /** 页面返回按钮与系统侧滑共用：进行中弹确认，其余放行 */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING) {
       this.pauseTimer();
@@ -162,8 +211,12 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
     this.resumeTimer();
   }
 
+  private inBounds(r: number, c: number): boolean {
+    return r >= 0 && r < this.board.length && c >= 0 && c < this.board[r].length;
+  }
+
   reveal(r: number, c: number): void {
-    if (this.status !== GameStatus.PLAYING || this.revealed[r][c] || this.flagged[r][c]) { return; }
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending || !this.inBounds(r, c) || this.revealed[r][c] || this.flagged[r][c]) { return; }
     if (!this.minesPlaced) {
       this.board = this.rules.placeMines(this.board, this.getMineCount(), r, c, this.rng);
       this.minesPlaced = true;
@@ -176,8 +229,18 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
     else { gameSound.play(GAME_ID); }
   }
 
+  chord(r: number, c: number): void {
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending || !this.inBounds(r, c)) { return; }
+    const result: RevealResult | null = this.rules.chord(this.board, this.revealed, this.flagged, r, c);
+    if (result === null) { return; }
+    this.revealed = result.revealed;
+    if (result.hitMine) { this.gameOver(false); return; }
+    if (this.rules.allSafeRevealed(this.board, this.revealed)) { this.gameOver(true); }
+    else { gameSound.play(GAME_ID); }
+  }
+
   toggleFlag(r: number, c: number): void {
-    if (this.status !== GameStatus.PLAYING || this.revealed[r][c]) { return; }
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending || !this.inBounds(r, c) || this.revealed[r][c]) { return; }
     this.flagged = this.rules.toggleFlag(this.revealed, this.flagged, r, c);
     this.flagCount = this.rules.countFlags(this.flagged);
     gameSound.play(GAME_ID);
@@ -190,22 +253,58 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
     this.timerRunning = false;
     this.stopTimer();
     this.gameResult = won;
+    if (!won) {
+      this.revealed = this.rules.revealAllMines(this.board, this.revealed);
+    }
+    if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(GAME_ID, this.savedGameRevision); }
     if (won) {
       // 用时越短得分越高
       const score = Math.max(1, 1000 - this.elapsed * 5);
       GameDataManager.updateHighScore(GAME_ID, score);
+      if (this.dailyChallengeDate.length > 0 && !this.dailyChallengeCompleted) {
+        this.dailyChallengeCompleted = true;
+        GameDataManager.recordDailyChallengeCompleted(this.dailyChallengeDate, score);
+        GameDataManager.flushNow();
+      }
     }
   }
 
   // —— 供 View 渲染的只读查询 ——
-  isRevealed(r: number, c: number): boolean { return this.revealed[r][c]; }
-  isFlagged(r: number, c: number): boolean { return this.flagged[r][c]; }
-  isMine(r: number, c: number): boolean { return this.board[r][c] === -1; }
-  cellValue(r: number, c: number): number { return this.board[r][c]; }
+  isRevealed(r: number, c: number): boolean { return this.inBounds(r, c) && this.revealed[r][c]; }
+  isFlagged(r: number, c: number): boolean { return this.inBounds(r, c) && this.flagged[r][c]; }
+  isWrongFlag(r: number, c: number): boolean {
+    return this.inBounds(r, c) && this.status === GameStatus.OVER && !this.gameResult && this.flagged[r][c] && this.board[r][c] !== -1;
+  }
+  isMine(r: number, c: number): boolean { return this.inBounds(r, c) && this.board[r][c] === -1; }
+  cellValue(r: number, c: number): number { return this.inBounds(r, c) ? this.board[r][c] : 0; }
 
-  dispose(): void { this.stopTimer(); }
+  dispose(): void {
+    this.stopTimer();
+    if (this.dailyChallengeDate.length === 0) {
+      LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+        this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
+    }
+  }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.stopTimer();
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    if (!this.resumePending) { return; }
+    this.resumePending = false;
+    if (this.timerRunning && this.status === GameStatus.PLAYING) { this.resumeTimer(); }
+  }
 
   hasProgress(): boolean { return this.status !== GameStatus.OVER && (this.elapsed > 0 || this.flagCount > 0 || this.revealed.some((row: boolean[]) => row.some((value: boolean) => value))); }
 
@@ -216,6 +315,8 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
     const state: MinesweeperContinuationState = {
       version: 1,
+      rows: this.rowCount,
+      cols: this.colCount,
       board: this.board,
       revealed: this.revealed,
       flagged: this.flagged,
@@ -242,9 +343,21 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
           typeof s.gameResult !== 'boolean' ||
           typeof s.timerRunning !== 'boolean' ||
           typeof s.minesPlaced !== 'boolean') { return false; }
-      if (!V.matrix(s.board, 9, 9, -1, 8) || !V.boolMatrix(s.revealed, 9, 9) || !V.boolMatrix(s.flagged, 9, 9) ||
-          s.flagCount !== this.rules.countFlags(s.flagged)) { return false; }
+      let rows: number = 9;
+      let cols: number = 9;
+      if (s.rows !== undefined || s.cols !== undefined) {
+        if (!V.integer(s.rows ?? -1, 9, 16) || !V.integer(s.cols ?? -1, 9, 16)) { return false; }
+        rows = s.rows as number;
+        cols = s.cols as number;
+        if (!((rows === 9 && cols === 9) || (rows === 12 && cols === 12) || (rows === 16 && cols === 16))) { return false; }
+      }
+      const nextRules: MinesweeperRules = new MinesweeperRules(rows, cols);
+      if (!V.matrix(s.board, rows, cols, -1, 8) || !V.boolMatrix(s.revealed, rows, cols) || !V.boolMatrix(s.flagged, rows, cols) ||
+          s.flagCount !== nextRules.countFlags(s.flagged)) { return false; }
       this.stopTimer();
+      this.rowCount = rows;
+      this.colCount = cols;
+      this.rules = nextRules;
       this.board = s.board;
       this.revealed = s.revealed;
       this.flagged = s.flagged;
@@ -257,6 +370,8 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
       this.timerRunning = s.timerRunning;
       this.minesPlaced = s.minesPlaced;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       if (this.timerRunning && this.status === GameStatus.PLAYING) { this.resumeTimer(); }
       return true;
     } catch (e) {

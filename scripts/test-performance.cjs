@@ -3,8 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const ts = require(process.env.ARKTS_TYPESCRIPT_PATH ||
-  'C:/Program Files/Huawei/DevEco Studio/tools/ohpm/node_modules/typescript/lib/typescript.js');
+function loadTypeScript() {
+  if (process.env.ARKTS_TYPESCRIPT_PATH) { return require(process.env.ARKTS_TYPESCRIPT_PATH); }
+  try { return require('typescript'); } catch {}
+  return require('C:/Program Files/Huawei/DevEco Studio/tools/ohpm/node_modules/typescript/lib/typescript.js');
+}
+const ts = loadTypeScript();
 const root = path.resolve(__dirname, '..');
 const compiled = new Map();
 const sharedCache = process.env.LITTLEGAMES_REGRESSION_CACHE;
@@ -76,11 +80,14 @@ function fixture(initialValues = {}, resourceResolver = name => name) {
     '@kit.ArkData': { preferences: { getPreferencesSync() { return store; } } },
     '@kit.AbilityKit': { ConfigurationConstant: { ColorMode: {
       COLOR_MODE_NOT_SET: -1, COLOR_MODE_DARK: 0, COLOR_MODE_LIGHT: 1
-    } } }, '@kit.BasicServicesKit': { systemDateTime: {
-      TimeType: { STARTUP: 0 }, getUptime(type, nanoseconds) {
-        assert.equal(type, 0); assert.equal(nanoseconds, false); return now;
+    } } }, '@kit.BasicServicesKit': {
+      deviceInfo: { apiAvailable() { return true; } },
+      systemDateTime: {
+        TimeType: { STARTUP: 0 }, getUptime(type, nanoseconds) {
+          assert.equal(type, 0); assert.equal(nanoseconds, false); return now;
+        }
       }
-    } },
+    },
     '@kit.PerformanceAnalysisKit': { hilog: { error() {}, debug() {}, info() {}, warn() {} } },
     '@kit.SensorServiceKit': { vibrator: { startVibration(effect, usage) { vibrations.push({ effect, usage }); return Promise.resolve(); } } },
     '@kit.ArkUI': { display: { getDefaultDisplaySync() { return { width: 400, height: 800, densityPixels: 1 }; } } },
@@ -140,10 +147,10 @@ function fixture(initialValues = {}, resourceResolver = name => name) {
       return load(path.relative(root, path.resolve(path.dirname(file), name + '.ets')));
     };
     new Function('require', 'module', 'exports', 'setInterval', 'clearInterval',
-      'setTimeout', 'clearTimeout', 'Date', '$r', compiled.get(file))(
+      'setTimeout', 'clearTimeout', 'Date', '$r', 'canIUse', compiled.get(file))(
       localRequire, module, module.exports,
       (fn, ms) => schedule(fn, ms, true), id => timers.delete(id),
-      (fn, ms) => schedule(fn, ms, false), id => timers.delete(id), ClockDate, resourceResolver);
+      (fn, ms) => schedule(fn, ms, false), id => timers.delete(id), ClockDate, resourceResolver, () => true);
     return module.exports;
   }
   return { load, clock, tasks, displays, store, flushes, values, vibrations, native,
@@ -168,18 +175,11 @@ function live(name, start) {
   vm[start]();
   return { f, vm };
 }
-function jumpFixture() {
-  const f = fixture(); const vm = f.vm('JumpJumpViewModel'); const frames = new Frames();
-  vm.setFrameLoop(frames); vm.newGame();
-  return { f, vm, frames };
-}
 function brickFixture(seed = 8) {
   const f = fixture(); const vm = f.vm('BrickBreakerViewModel', f.rng(seed)); const frames = new Frames();
   vm.setFrameLoop(frames); vm.startGame();
   return { f, vm, frames };
 }
-
-fixture().load('entry/src/test/List.test.ets').default();
 
 test('snake restart removes the previous timer until the first direction input', () => {
   const { f, vm } = live('SnakeViewModel', 'newGame');
@@ -384,36 +384,6 @@ test('brick collision geometry is reused and the input ball remains unchanged', 
   rules.step(ball, layout, layout.map(() => true), 200); assert.deepEqual({ ...ball }, before);
 });
 
-test('1000 successful jumps keep platform count bounded and current platform identity stable', () => {
-  const { vm, frames } = jumpFixture(); let max = 0; let previousId = 0;
-  for (let i = 0; i < 1000; i++) {
-    vm.beginCharge(); frames.tick(1200); assert.equal(frames.running, false);
-    vm.endCharge(); frames.tick(1000); assert.equal(vm.status, 'playing'); assert.equal(vm.isJumping, false);
-    assert.equal(frames.running, false); assert.equal(vm.playerX, vm.baseScreenX());
-    assert.ok(vm.currentPlatform().id > previousId); previousId = vm.currentPlatform().id;
-    assert.equal(vm.platforms.filter(p => vm.isCurrentPlatform(p.id)).length, 1);
-    assert.equal(vm.platforms.filter(p => vm.isNextPlatform(p.id)).length, 1);
-    max = Math.max(max, vm.platforms.length);
-  }
-  assert.equal(vm.score, 1000); assert.ok(max <= 15, `retained ${max} platforms`); vm.dispose();
-});
-
-test('jump freezes mid-flight during background and confirmation then resumes without elapsed idle time', () => {
-  const { f, vm, frames } = jumpFixture(); vm.beginCharge(); frames.tick(1200); vm.endCharge(); frames.tick(100);
-  const x = vm.playerJumpX; vm.onAppHidden(); assert.equal(frames.running, false);
-  f.clock.advance(10000); vm.advanceFrame(10000); assert.equal(vm.playerJumpX, x);
-  vm.onAppShown(); assert.equal(frames.running, true); vm.requestBack(); assert.equal(frames.running, false);
-  vm.advanceFrame(10000); assert.equal(vm.playerJumpX, x); vm.dismissExitConfirm(); frames.tick(1000);
-  assert.equal(vm.score, 1); assert.equal(frames.running, false); vm.dispose();
-});
-
-test('jump aborts charging on background and stops completely after a miss', () => {
-  const { vm, frames } = jumpFixture(); vm.beginCharge(); frames.tick(400); vm.onAppHidden();
-  assert.equal(vm.isCharging, false); assert.equal(vm.chargeRatio, 0); vm.onAppShown();
-  assert.equal(frames.running, false); vm.beginCharge(); vm.endCharge(); frames.tick(1000); frames.tick(520);
-  assert.equal(vm.status, 'over'); assert.equal(frames.running, false); vm.dispose();
-});
-
 test('match3 generated boards stay playable for 500 seeds and optimized legal-swap search matches brute force', () => {
   const f = fixture(); const { Match3Rules } = f.rules('Match3'); const rules = new Match3Rules();
   for (let seed = 1; seed <= 500; seed++) {
@@ -610,9 +580,9 @@ settingsTest('malformed settings fall back to validated defaults', () => {
 const difficultyGames = [['SnakeViewModel', 'snake'], ['TetrisViewModel', 'tetris'],
   ['Game2048ViewModel', '2048'], ['WhackMoleViewModel', 'whackmole'], ['MinesweeperViewModel', 'minesweeper'],
   ['SudokuViewModel', 'sudoku'], ['SlidePuzzleViewModel', 'slidepuzzle'], ['KlotskiViewModel', 'klotski'],
-  ['GuessNumberViewModel', 'guessnumber'], ['MemoryCardViewModel', 'memorycard'], ['JumpJumpViewModel', 'jumpjump']];
+  ['GuessNumberViewModel', 'guessnumber'], ['MemoryCardViewModel', 'memorycard']];
 
-settingsTest('all 11 supported games honor defaults, isolated memory and same-difficulty selections', () => {
+settingsTest('all 10 supported games honor defaults, isolated memory and same-difficulty selections', () => {
   for (const [name, id] of difficultyGames) {
     const f = fixture(); const data = f.data(); data.init({});
     data.setTextSetting('defaultDifficulty', 'hard');
@@ -631,7 +601,7 @@ settingsTest('all 11 supported games honor defaults, isolated memory and same-di
   }
 });
 
-settingsTest('all 13 games honor exit confirmation for toolbar and system back', () => {
+settingsTest('all 12 games honor exit confirmation for toolbar and system back', () => {
   for (const name of difficultyGames.map(entry => entry[0]).concat(['BrickBreakerViewModel', 'Match3ViewModel'])) {
     const f = fixture(); const data = f.data(); data.init({}); const vm = f.vm(name, f.rng());
     vm.status = 'playing'; data.setSetting('confirmExitEnabled', false);
@@ -715,6 +685,7 @@ settingsTest('all catalog games resolve complete rules in every locale', () => {
 module.exports = { fixture, Frames };
 
 if (require.main === module) { (async () => {
+  fixture().load('entry/src/test/List.test.ets').default();
   let failed = 0;
   for (const entry of tests) {
     try { await entry.callback(); }

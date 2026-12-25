@@ -2,7 +2,7 @@ import { ExpansionState, ExpansionPiece } from './ExpansionState';
 import { RandomSource } from './RandomSource';
 import { ContinuationValidation as V } from '../../common/GameSessionTransfer';
 
-export const MATCHING_IDS: string[] = ['linktiles', 'mahjongsolitaire', 'groupclear', 'slotpair'];
+export const MATCHING_IDS: string[] = ['linktiles', 'mahjongsolitaire', 'groupclear'];
 // More colours split the board into smaller groups as the difficulty rises.
 const GROUP_CLEAR_GOALS: number[] = [2200, 1600, 1300];
 
@@ -25,19 +25,15 @@ export class ExpansionMatching {
   }
   start(s: ExpansionState): void {
     if (s.id === 'mahjongsolitaire') { this.makeMahjong(s); return; }
-    s.cols = 6; s.rows = s.id === 'linktiles' ? 4 + s.level * 2 : s.id === 'groupclear' ? 8 : 6;
+    s.cols = 6; s.rows = s.id === 'linktiles' ? 4 + s.level * 2 : 8;
     s.board = new Array<number>(s.cols * s.rows).fill(0);
     if (s.id === 'linktiles') {
       for (let i: number = 0; i < s.board.length; i += 2) { const color: number = 1 + this.pick(3 + s.level); s.board[i] = color; s.board[i + 1] = color; }
       this.shuffle(s.board); this.ensureLink(s); s.goal = s.board.length;
-    } else if (s.id === 'groupclear') {
+    } else {
       s.board = s.board.map(() => 1 + this.pick(3 + s.level)); s.goal = GROUP_CLEAR_GOALS[s.level];
       // Always offer an opening move, even with an adversarial random source.
       s.board[1] = s.board[0];
-    } else {
-      s.goal = 40 + s.level * 20;
-      for (let i: number = 0; i < s.goal; i += 2) { const color: number = 1 + this.pick(3 + s.level); s.target.push(color, color); }
-      s.next = s.target[0];
     }
   }
   private neighbors(s: ExpansionState, at: number): number[] {
@@ -109,16 +105,28 @@ export class ExpansionMatching {
       const path: number[] = this.linkPath(s, s.selected, index);
       if (path.length > 0) {
         s.data = path; s.board[s.selected] = 0; s.board[index] = 0; s.selected = -1; s.tray = []; s.moves++; s.score += 100;
-        if (s.board.every((v: number) => v === 0)) { s.outcome = 1; } return;
+        if (s.board.every((v: number) => v === 0)) { s.outcome = 1; s.score += Math.max(100, 600 - s.errors * 120) + s.level * 150; } return;
       }
     } s.selected = index; s.data = []; s.tray = [];
   }
   tileFree(s: ExpansionState, id: number): boolean {
-    const tile: ExpansionPiece | undefined = s.pieces.find((p: ExpansionPiece) => p.id === id); if (!tile || !tile.alive) { return false; }
-    const covered: boolean = s.pieces.some((p: ExpansionPiece) => p.alive && p.owner > tile.owner && p.x === tile.x && p.y === tile.y);
-    const left: boolean = s.pieces.some((p: ExpansionPiece) => p.alive && p.owner === tile.owner && p.y === tile.y && p.x === tile.x - 1);
-    const right: boolean = s.pieces.some((p: ExpansionPiece) => p.alive && p.owner === tile.owner && p.y === tile.y && p.x === tile.x + 1);
-    return !covered && (!left || !right);
+    const pieces: ExpansionPiece[] = s.pieces;
+    const direct: ExpansionPiece | undefined = id >= 0 && id < pieces.length ? pieces[id] : undefined;
+    const tile: ExpansionPiece | undefined = direct && direct.id === id ? direct : pieces.find((p: ExpansionPiece) => p.id === id);
+    if (!tile || !tile.alive) { return false; }
+    let left: boolean = false;
+    let right: boolean = false;
+    for (let i: number = 0; i < pieces.length; i++) {
+      const p: ExpansionPiece = pieces[i];
+      if (!p.alive || p.y !== tile.y) { continue; }
+      if (p.owner > tile.owner && p.x === tile.x) { return false; }
+      if (p.owner === tile.owner) {
+        if (p.x === tile.x - 1) { left = true; }
+        else if (p.x === tile.x + 1) { right = true; }
+        if (left && right) { return false; }
+      }
+    }
+    return true;
   }
   private makeMahjong(s: ExpansionState): void {
     s.cols = 6; s.rows = 4;
@@ -132,11 +140,63 @@ export class ExpansionMatching {
     const pairs: number[] = []; for (let i: number = 0; i < s.pieces.length / 2; i++) { pairs.push(1 + this.pick(3 + s.level)); }
     s.pieces.forEach((p: ExpansionPiece, i: number) => { p.color = pairs[Math.floor(i / 2)]; }); s.goal = s.pieces.length; this.arrangeMahjong(s);
   }
-  private removalOrder(s: ExpansionState, order: number[], budget: number[]): boolean {
-    if (s.pieces.every((p: ExpansionPiece) => !p.alive)) { return true; }
+  private removalOrderFast(pieces: ExpansionPiece[], occ: Uint8Array, remaining: number, order: number[], budget: number[]): boolean {
+    if (remaining === 0) { return true; }
     if (budget[0]-- <= 0) { return false; }
-    const free: ExpansionPiece[] = s.pieces.filter((p: ExpansionPiece) => this.tileFree(s, p.id));
-    // Prefer a pair in the same row and layer; this preserves even row lengths on a new board.
+    const free: ExpansionPiece[] = [];
+    for (let i: number = 0; i < pieces.length; i++) {
+      const p: ExpansionPiece = pieces[i];
+      if (!p.alive) { continue; }
+      const base: number = p.owner * 24 + p.y * 6;
+      const cellOff: number = p.y * 6 + p.x;
+      const covered: boolean = (p.owner === 0 && (occ[24 + cellOff] === 1 || occ[48 + cellOff] === 1)) ||
+        (p.owner === 1 && occ[48 + cellOff] === 1);
+      if (covered) { continue; }
+      const left: boolean = p.x > 0 && occ[base + p.x - 1] === 1;
+      const right: boolean = p.x < 5 && occ[base + p.x + 1] === 1;
+      if (!left || !right) { free.push(p); }
+    }
+    for (let preference: number = 0; preference < 2; preference++) {
+      for (let i: number = 0; i < free.length; i++) {
+        for (let j: number = i + 1; j < free.length; j++) {
+          const a: ExpansionPiece = free[i];
+          const b: ExpansionPiece = free[j];
+          const sameRow: boolean = a.owner === b.owner && a.y === b.y;
+          if ((preference === 0) !== sameRow) { continue; }
+          const aIdx: number = a.owner * 24 + a.y * 6 + a.x;
+          const bIdx: number = b.owner * 24 + b.y * 6 + b.x;
+          a.alive = false; b.alive = false;
+          occ[aIdx] = 0; occ[bIdx] = 0;
+          order.push(a.id, b.id);
+          const solved: boolean = this.removalOrderFast(pieces, occ, remaining - 2, order, budget);
+          a.alive = true; b.alive = true;
+          occ[aIdx] = 1; occ[bIdx] = 1;
+          if (solved) { return true; }
+          order.pop(); order.pop();
+        }
+      }
+    }
+    return false;
+  }
+  private removalOrder(s: ExpansionState, order: number[], budget: number[]): boolean {
+    const pieces: ExpansionPiece[] = s.pieces;
+    let remaining: number = 0;
+    let canUseGrid: boolean = true;
+    const occ: Uint8Array = new Uint8Array(72);
+    for (let i: number = 0; i < pieces.length; i++) {
+      const p: ExpansionPiece = pieces[i];
+      if (!p.alive) { continue; }
+      remaining++;
+      if (p.owner < 0 || p.owner > 2 || p.y < 0 || p.y > 3 || p.x < 0 || p.x > 5) {
+        canUseGrid = false;
+      } else {
+        occ[p.owner * 24 + p.y * 6 + p.x] = 1;
+      }
+    }
+    if (remaining === 0) { return true; }
+    if (canUseGrid) { return this.removalOrderFast(pieces, occ, remaining, order, budget); }
+    if (budget[0]-- <= 0) { return false; }
+    const free: ExpansionPiece[] = pieces.filter((p: ExpansionPiece) => this.tileFree(s, p.id));
     for (let preference: number = 0; preference < 2; preference++) {
       for (let i: number = 0; i < free.length; i++) { for (let j: number = i + 1; j < free.length; j++) {
         const a: ExpansionPiece = free[i]; const b: ExpansionPiece = free[j];
@@ -177,7 +237,7 @@ export class ExpansionMatching {
     const second: ExpansionPiece | undefined = s.pieces.find((p: ExpansionPiece) => p.id === index);
     if (first && second && this.tileFree(s, first.id) && first.color === second.color) {
       first.alive = false; second.alive = false; s.selected = -1; s.tray = []; s.moves++; s.score += 100;
-      if (s.pieces.every((p: ExpansionPiece) => !p.alive)) { s.outcome = 1; }
+      if (s.pieces.every((p: ExpansionPiece) => !p.alive)) { s.outcome = 1; s.score += Math.max(100, 600 - s.errors * 120) + s.level * 150; }
     } else { s.selected = index; }
   }
   private tapGroup(s: ExpansionState, index: number): void {
@@ -186,22 +246,9 @@ export class ExpansionMatching {
     if (s.board.every((v: number) => v === 0)) { s.score += 500; s.outcome = 1; return; }
     if (!s.board.some((v: number, i: number) => v > 0 && this.neighbors(s, i).some((j: number) => s.board[j] === v))) { s.outcome = s.score >= s.goal ? 1 : 2; }
   }
-  private tapSlot(s: ExpansionState, col: number): void {
-    if (col >= s.cols || s.cursor >= s.target.length || s.board[col] !== 0) { return; }
-    let row: number = s.rows - 1; while (row > 0 && s.board[row * s.cols + col] > 0) { row--; }
-    s.board[row * s.cols + col] = s.target[s.cursor]; s.cursor++; s.moves++;
-    // Cascades terminate because each pass removes at least two occupied cells.
-    for (let pass: number = 0; pass < s.board.length / 2; pass++) {
-      const at: number = s.board.findIndex((v: number, i: number) => v > 0 && this.neighbors(s, i).some((j: number) => s.board[j] === v));
-      if (at < 0) { break; } const group: number[] = this.group(s, at); group.forEach((i: number) => { s.board[i] = 0; }); s.score += group.length * group.length * 20; this.settle(s, false);
-    }
-    s.next = s.cursor < s.target.length ? s.target[s.cursor] : 0;
-    if (s.cursor >= s.target.length) { s.outcome = s.board.every((v: number) => v === 0) ? 1 : 2; }
-    else if (s.board.slice(0, s.cols).every((v: number) => v > 0)) { s.outcome = 2; }
-  }
   tap(s: ExpansionState, index: number): void {
-    if (s.id === 'linktiles') { this.tapLink(s, index); } else if (s.id === 'mahjongsolitaire') { this.tapMahjong(s, index);
-    } else if (s.id === 'groupclear') { this.tapGroup(s, index); } else { this.tapSlot(s, index); }
+    if (s.id === 'linktiles') { this.tapLink(s, index); } else if (s.id === 'mahjongsolitaire') { this.tapMahjong(s, index); }
+    else { this.tapGroup(s, index); }
   }
   action(s: ExpansionState): boolean {
     if (s.id === 'linktiles') {
@@ -230,9 +277,7 @@ export class ExpansionMatching {
     if (s.id === 'linktiles') { return s.rows === 4 + s.level * 2 && s.goal === s.board.length && s.selected < s.board.length && s.target.length === 0 &&
       s.tray.length <= 2 && V.numbers(s.tray, s.tray.length, 0, s.board.length - 1) && V.numbers(s.data, s.data.length, 0, (s.cols + 2) * (s.rows + 2) - 1) &&
       [1, 2, 3, 4, 5].every((color: number) => s.board.filter((v: number) => v === color).length % 2 === 0); }
-    if (s.id === 'groupclear') { return s.rows === 8 && (s.goal === GROUP_CLEAR_GOALS[s.level] || s.goal === 300 + s.level * 150) &&
-      s.target.length === 0 && s.tray.length === 0 && s.data.length === 0; }
-    return s.id === 'slotpair' && s.rows === 6 && s.goal === 40 + s.level * 20 && V.numbers(s.target, s.goal, 1, 3 + s.level) && s.cursor <= s.goal &&
-      s.next === (s.cursor < s.goal ? s.target[s.cursor] : 0) && s.tray.length === 0 && s.data.length === 0;
+    return s.id === 'groupclear' && s.rows === 8 && (s.goal === GROUP_CLEAR_GOALS[s.level] || s.goal === 300 + s.level * 150) &&
+      s.target.length === 0 && s.tray.length === 0 && s.data.length === 0;
   }
 }

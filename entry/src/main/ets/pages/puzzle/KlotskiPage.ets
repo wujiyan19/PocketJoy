@@ -15,6 +15,7 @@ import { GameDifficulty, GameStatus } from '../../common/GameConstants';
 import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { KlotskiPieceView, KlotskiViewModel } from '../../viewmodel/KlotskiViewModel';
@@ -31,7 +32,7 @@ export struct KlotskiPage {
   // 无障碍字符串缓存
   @Local a11yBlockFormat: string = '';
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit')
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
@@ -41,7 +42,13 @@ export struct KlotskiPage {
       this.a11yBlockFormat = resolveString($r('app.string.a11y_klotski_block_format'), context);
     }
     GameLifecycleBus.attach(this.viewModel);
-    if (!GameSessionTransfer.restore(this.viewModel)) { this.viewModel.startGame(); }
+    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+    if (continued || this.viewModel.offerSavedGame()) {
+      if (widgetLaunch.takeResume('klotski')) { this.viewModel.continueSavedGame(); }
+    } else {
+      widgetLaunch.takeResume('klotski');
+      this.viewModel.startGame();
+    }
     this.playTimeStateChanged();
   }
 
@@ -169,7 +176,18 @@ export struct KlotskiPage {
         }.width('100%')
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
 
-      if (this.viewModel.status === GameStatus.OVER) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.status === GameStatus.OVER && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'klotski',
           symbol: $r('sys.symbol.checkmark_circle'),
           celebrate: true,
@@ -186,10 +204,8 @@ export struct KlotskiPage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.viewModel.dismissExitConfirm();
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }

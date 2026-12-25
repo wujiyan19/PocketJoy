@@ -14,6 +14,7 @@ import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { Direction, Point, SnakeRules } from '../model/game/SnakeModel';
 import { RandomSource, RealRandom } from '../model/game/RandomSource';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 
 
 const COLS = 20;
@@ -57,6 +58,8 @@ export class SnakeViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   /** 退出确认弹窗显隐（F2：对局中返回需确认） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
 
   private rules: SnakeRules = new SnakeRules(COLS, ROWS);
   private rng: RandomSource;
@@ -172,6 +175,9 @@ export class SnakeViewModel implements GameLifecycleObserver {
     this.stopTimer();
     this.autoPaused = false;
     this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     GameDataManager.recordGameStarted(GAME_ID);
     this.snake = this.rules.initialSnake();
     this.occupied = this.rules.occupancy(this.snake);
@@ -195,7 +201,7 @@ export class SnakeViewModel implements GameLifecycleObserver {
 
   startTimer(): void {
     this.stopTimer();
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING || !this.started) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.started) { return; }
     this.timer = setInterval(() => { this.stepOnce(); }, this.getMoveInterval());
   }
 
@@ -208,7 +214,7 @@ export class SnakeViewModel implements GameLifecycleObserver {
 
   /** 推进一步。定时器与单测都走这里，测试可绕过定时器手动步进 */
   stepOnce(): void {
-    if (this.status !== GameStatus.PLAYING || !this.appVisible || this.confirmExit) { return; }
+    if (this.status !== GameStatus.PLAYING || !this.appVisible || this.confirmExit || this.resumePending) { return; }
     if (this.pendingTurn !== null) {
       this.direction = this.pendingTurn;
       this.pendingTurn = null;
@@ -235,6 +241,7 @@ export class SnakeViewModel implements GameLifecycleObserver {
    * 中途退出会静默丢失当前得分。
    */
   private settleCurrentScore(): void {
+    if (this.resumePending || this.savedGameRevision !== GameDataManager.getSavedGameRevision()) { return; }
     if (this.score > 0) { GameDataManager.updateHighScore(GAME_ID, this.score); }
   }
 
@@ -256,7 +263,7 @@ export class SnakeViewModel implements GameLifecycleObserver {
   turnRight(): void { this.turn(Direction.RIGHT); }
 
   private turn(dir: Direction): void {
-    if (this.status !== GameStatus.PLAYING || !this.appVisible || this.confirmExit) { return; }
+    if (this.status !== GameStatus.PLAYING || !this.appVisible || this.confirmExit || this.resumePending) { return; }
     if (!this.started && dir === this.direction) {
       gameSound.play(GAME_ID);
       this.started = true;
@@ -302,6 +309,8 @@ export class SnakeViewModel implements GameLifecycleObserver {
       this.autoPaused = true;
       this.status = GameStatus.PAUSED;
     }
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -323,6 +332,7 @@ export class SnakeViewModel implements GameLifecycleObserver {
    * 进行中或暂停 → 置 confirmExit 弹确认并拦截；已结束 → 放行。
    */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED) {
       gameSound.stop(GAME_ID); this.confirmExit = true;
@@ -341,6 +351,7 @@ export class SnakeViewModel implements GameLifecycleObserver {
     gameSound.play(GAME_ID, this.food.x < 0 ? GameSoundEvent.WIN : GameSoundEvent.LOSE);
     this.status = GameStatus.OVER;
     this.stopTimer();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     if (this.score > this.highScore) { this.highScore = this.score; }
     GameDataManager.updateHighScore(GAME_ID, this.score);
   }
@@ -351,9 +362,32 @@ export class SnakeViewModel implements GameLifecycleObserver {
     this.autoPaused = false;
     this.stopTimer();
     this.settleCurrentScore();
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && this.started; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending && this.started; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.stopTimer();
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    if (!this.resumePending) { return; }
+    this.resumePending = false;
+    if (this.status === GameStatus.PAUSED && this.started) {
+      this.status = GameStatus.PLAYING;
+      this.startTimer();
+    }
+  }
 
   hasProgress(): boolean { return this.started && this.status !== GameStatus.OVER; }
 
@@ -419,6 +453,8 @@ export class SnakeViewModel implements GameLifecycleObserver {
       this.pendingTurn = s.pendingTurn;
       this.started = s.started;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       this.snake = s.snake.map((p: Point): Point => new Point(p.x, p.y));
       this.food = new Point(s.food.x, s.food.y);
       this.occupied = this.rules.occupancy(this.snake);

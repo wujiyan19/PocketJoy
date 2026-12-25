@@ -38,14 +38,22 @@ export struct ToyBlackholeStage {
     const theme: string = GameDataManager.getThemeMode();
     const dark: boolean = theme === 'dark' || (theme === 'system' &&
       this.getUIContext().getHostContext()?.resourceManager.getConfigurationSync().colorMode === resourceManager.ColorMode.DARK);
-    const ready: boolean = await this.renderer.load(dark ? $rawfile('toy/blackhole_dark.glb') : $rawfile('toy/blackhole.glb'),
+    const ready: boolean = await this.renderer.load($rawfile('toy/blackhole.glb'),
       dark ? { r: 0.014, g: 0.030, b: 0.045, a: 1 } : { r: 0.96, g: 0.94, b: 0.88, a: 1 });
     if (!ready) { return; }
+    const lightTheme: Node | null = this.renderer.node('theme_light');
+    const darkTheme: Node | null = this.renderer.node('theme_dark');
+    if (lightTheme !== null) { lightTheme.visible = !dark; }
+    if (darkTheme !== null) { darkTheme.visible = dark; }
     this.hole = this.renderer.node('hole'); this.slots = [];
     for (let i: number = 0; i < 55; i++) {
       const slot: SwallowSlot = new SwallowSlot();
       slot.body = this.renderer.node('prop' + i); slot.shadow = this.renderer.node('shadow' + i);
       slot.edible = this.renderer.node('edible' + i); this.slots.push(slot);
+      const lightShadow: Node | null = this.renderer.node('shadow' + i + '_light');
+      const darkShadow: Node | null = this.renderer.node('shadow' + i + '_dark');
+      if (lightShadow !== null) { lightShadow.visible = !dark; }
+      if (darkShadow !== null) { darkShadow.visible = dark; }
     }
     this.sync();
   }
@@ -112,7 +120,7 @@ export struct ToyBlackholeStage {
     if (this.renderer.options === undefined) { return; }
     if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.vm.setDragging(false); return; }
     if (event.type === TouchType.Down) { this.vm.setDragging(true); }
-    if (event.touches.length > 0 && (event.type === TouchType.Down || event.type === TouchType.Move)) {
+    if (event.touches.length > 0 && this.widthVp > 0 && (event.type === TouchType.Down || event.type === TouchType.Move)) {
       this.vm.aim(event.touches[0].x * 360 / this.widthVp, event.touches[0].y * 360 / this.widthVp);
     }
   }
@@ -134,10 +142,16 @@ export struct ToyBlackholeStage {
       }.width(Math.min(this.availableWidth, this.heightLimit * 360 / 460)).aspectRatio(360 / 460)
         .borderRadius($r('app.float.toy_board_radius')).clip(true).id('toy-blackhole-scene')
         .accessibilityText($r('app.string.toy_blackhole_board'))
-        .onAreaChange((oldArea: Area, area: Area) => { this.widthVp = Number(area.width); })
+        .onAreaChange((oldArea: Area, area: Area) => {
+          const width: number = Number(area.width);
+          if (Number.isFinite(width) && width > 0) { this.widthVp = width; this.renderer.resetProjection(); }
+        })
       Button($r('app.string.expansion_ready')).enabled(this.renderer.options !== undefined && this.vm.state.phase === 0)
         .visibility(this.vm.state.phase === 0 ? Visibility.Visible : Visibility.Hidden)
         .onClick(() => { this.vm.activate(); })
-    }.width('100%').onAreaChange((oldArea: Area, area: Area) => { this.availableWidth = Number(area.width); })
+    }.width('100%').onAreaChange((oldArea: Area, area: Area) => {
+      const width: number = Number(area.width);
+      if (Number.isFinite(width) && width > 0) { this.availableWidth = width; }
+    })
   }
 }

@@ -57,16 +57,25 @@ export struct SokobanPlayArea {
     if (this.pickerVisible) { GameLifecycleBus.setSettingsVisible('sokoban', false); }
   }
 
+  starText(level: number): string {
+    const stars: number = this.vm.sokobanLevelStars(level);
+    return '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  }
   @Builder
   LevelButton(level: number) {
     Button() {
-      Row({ space: SpacingTokens.xs }) {
-        Text(level.toString()).fontSize(FontTokens.sizeBodyLarge).fontWeight(FontWeight.Medium)
-          .fontColor(this.vm.sokobanLevel === level ? SemanticColors.primary : SemanticColors.textPrimary)
-        if (level <= this.vm.sokobanCompleted) {
-          SymbolGlyph($r('sys.symbol.checkmark')).fontSize(FontTokens.sizeCaption).fontColor([SemanticColors.successText])
-        } else if (level > this.vm.sokobanUnlocked()) {
-          SymbolGlyph($r('sys.symbol.lock')).fontSize(FontTokens.sizeCaption).fontColor([SemanticColors.textSecondary])
+      Column({ space: 2 }) {
+        Row({ space: SpacingTokens.xs }) {
+          Text(level.toString()).fontSize(FontTokens.sizeBodyLarge).fontWeight(FontWeight.Medium)
+            .fontColor(this.vm.sokobanLevel === level ? SemanticColors.primary : SemanticColors.textPrimary)
+          if (level <= this.vm.sokobanCompleted) {
+            SymbolGlyph($r('sys.symbol.checkmark')).fontSize(FontTokens.sizeCaption).fontColor([SemanticColors.successText])
+          } else if (level > this.vm.sokobanUnlocked()) {
+            SymbolGlyph($r('sys.symbol.lock')).fontSize(FontTokens.sizeCaption).fontColor([SemanticColors.textSecondary])
+          }
+        }.justifyContent(FlexAlign.Center)
+        if (level <= this.vm.sokobanCompleted && this.vm.sokobanLevelStars(level) > 0) {
+          Text(this.starText(level)).fontSize(10).fontColor(SemanticColors.warning)
         }
       }.justifyContent(FlexAlign.Center)
     }.type(ButtonType.Normal).borderRadius(RadiusTokens.md)
@@ -101,8 +110,12 @@ export struct SokobanPlayArea {
       Scroll() {
         Column({ space: SpacingTokens.sm }) {
           if (this.browseCampaign) {
-            Text($r('app.string.sokoban_level_progress', this.vm.sokobanCompleted, SOKOBAN_LEVELS.length))
-              .alignSelf(ItemAlign.Start).fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary)
+            Row({ space: SpacingTokens.md }) {
+              Text($r('app.string.sokoban_level_progress', this.vm.sokobanCompleted, SOKOBAN_LEVELS.length))
+                .fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary).layoutWeight(1)
+              Text($r('app.string.sokoban_stars_summary', this.vm.sokobanTotalStars, SOKOBAN_LEVELS.length * 3))
+                .fontSize(FontTokens.sizeBody).fontWeight(FontWeight.Medium).fontColor(SemanticColors.warning)
+            }.width('100%')
             ForEach(range(Math.ceil(SOKOBAN_LEVELS.length / 4)), (row: number) => {
               Row({ space: SpacingTokens.sm }) {
                 ForEach(range(Math.min(4, SOKOBAN_LEVELS.length - row * 4)), (col: number) => {
@@ -144,8 +157,12 @@ export struct SokobanPlayArea {
       Row({ space: SpacingTokens.sm }) {
         Button() {
           Column({ space: SpacingTokens.xs }) {
-            Text($r('app.string.sokoban_board_status', warehouseGoalsFilled(this.vm.state), this.vm.state.goal, this.vm.state.moves))
-              .fontSize(FontTokens.sizeBodyLarge).fontWeight(FontWeight.Medium).fontColor(SemanticColors.textPrimary).id('sokoban-status')
+            Text(this.vm.sokobanLevel > 0
+              ? $r('app.string.sokoban_campaign_status', warehouseGoalsFilled(this.vm.state), this.vm.state.goal,
+                this.vm.sokobanPushes(), SOKOBAN_LEVELS[this.vm.sokobanLevel - 1].minPushes, this.vm.state.moves)
+              : $r('app.string.sokoban_board_status', warehouseGoalsFilled(this.vm.state), this.vm.state.goal, this.vm.state.moves))
+              .fontSize(this.vm.sokobanLevel > 0 ? FontTokens.sizeBody : FontTokens.sizeBodyLarge)
+              .fontWeight(FontWeight.Medium).fontColor(SemanticColors.textPrimary).id('sokoban-status')
             Row({ space: SpacingTokens.xs }) {
               SymbolGlyph($r('sys.symbol.questionmark_circle')).fontSize(FontTokens.sizeCaption)
                 .fontColor([SemanticColors.textSecondary]).accessibilityLevel('no')

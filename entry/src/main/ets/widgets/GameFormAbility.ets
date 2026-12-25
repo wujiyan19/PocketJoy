@@ -9,7 +9,11 @@ import { GameCards } from './GameCardData';
 export default class GameFormAbility extends FormExtensionAbility {
   private readSavedData(): void {
     // FormExtension has its own process/cache; reload the app's flushed data before periodic updates.
-    preferences.removePreferencesFromCacheSync(this.context, GAME_DATA_STORE_NAME);
+    try {
+      preferences.removePreferencesFromCacheSync(this.context, GAME_DATA_STORE_NAME);
+    } catch (e) {
+      hilog.warn(0, 'GameCards', 'Failed to clear preferences cache before widget reload');
+    }
     GameDataManager.init(this.context);
   }
 

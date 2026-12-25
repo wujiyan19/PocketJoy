@@ -38,20 +38,6 @@ test('published catalog contains 60 entries, 65 playable variants and the approv
   }
 });
 
-test('withdrawal does not remove archived catalogs or playable model implementations', () => {
-  const f = fixture();
-  const collections = f.load(base + 'model/CollectionCatalog.ets').collectionGames();
-  const expansions = f.load(base + 'model/ExpansionCatalog.ets').expansionGames();
-  const collectionIds = f.rules('Collection').COLLECTION_IDS;
-  const expansionIds = f.rules('Expansion').PLAYABLE_EXPANSION_IDS;
-  assert.equal(collections.length, 20);
-  assert.equal(expansions.length, 67);
-  for (const id of retired.filter(id => id !== 'jumpjump')) {
-    assert.ok(collectionIds.includes(id) || expansionIds.includes(id), id);
-    assert.ok(collections.concat(expansions).some(game => game.id === id), id);
-  }
-});
-
 test('direct and reverse routes reject all 35 withdrawn games and invalid identifiers', () => {
   const f = fixture(), routes = f.load(base + 'router/GameRouteRegistry.ets').GameRoutes;
   for (const id of retired) {

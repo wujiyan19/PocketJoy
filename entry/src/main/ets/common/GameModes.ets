@@ -10,5 +10,5 @@ export function modesForGame(id: string): string[] {
   return id === 'arithmetic' ? MATH_MODES.slice() : id === 'rhythm' ? RHYTHM_MODES.slice() : [id];
 }
 export function hasDifficultyRules(id: string): boolean {
-  return !['fruitmerge', 'solitaire', 'spider', 'freecell', 'melody'].includes(id);
+  return !['fruitmerge', 'solitaire', 'freecell', 'melody'].includes(id);
 }

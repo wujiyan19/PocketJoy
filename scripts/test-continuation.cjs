@@ -5,11 +5,11 @@ const test = (name, run) => tests.push({ name, run });
 const base = 'entry/src/main/ets/';
 const equalData = (left, right) => assert.deepEqual(JSON.parse(JSON.stringify(left)), JSON.parse(JSON.stringify(right)));
 const games = ['Snake', 'Tetris', 'Game2048', 'WhackMole', 'Minesweeper', 'Sudoku',
-  'SlidePuzzle', 'Klotski', 'GuessNumber', 'MemoryCard', 'JumpJump', 'BrickBreaker', 'Match3'];
+  'SlidePuzzle', 'Klotski', 'GuessNumber', 'MemoryCard', 'BrickBreaker', 'Match3'];
 
 function game(name, difficulty = 'normal') {
   const f = fixture();
-  const vm = name === 'JumpJump' ? f.vm(name + 'ViewModel') : f.vm(name + 'ViewModel', f.rng(7));
+  const vm = f.vm(name + 'ViewModel', f.rng(7));
   if ('difficulty' in vm) { vm.difficulty = difficulty; }
   const frames = new Frames();
   if (vm.setFrameLoop) { vm.setFrameLoop(frames); }
@@ -160,14 +160,6 @@ test('BrickBreaker: carries level-transition state to the next layout', () => {
   const target = game('BrickBreaker'); assert.equal(target.vm.importContinuation(source.vm.exportContinuation()), true);
   target.f.clock.advance(2000); assert.equal(target.vm.levelClearMsg, false);
   assert.equal(target.vm.status, 'playing'); assert.equal(target.vm.level, 2);
-});
-
-test('JumpJump: resumes a mid-air trajectory and settles the same landing result', () => {
-  const source = game('JumpJump'); source.vm.beginCharge(); source.frames.tick(600); source.vm.endCharge(); source.frames.tick(60);
-  const target = game('JumpJump'); assert.equal(target.vm.importContinuation(source.vm.exportContinuation()), true);
-  assert.equal(target.vm.isJumping, true); assert.equal(target.vm.playerJumpX, source.vm.playerJumpX);
-  source.frames.tick(1000); target.frames.tick(1000);
-  assert.equal(target.vm.score, source.vm.score); assert.equal(target.vm.currentIndex, source.vm.currentIndex);
 });
 
 test('Continuation: validates routes, versions, limits and game/route pairing', () => {
@@ -346,20 +338,6 @@ test('HDS immersive material follows device support and enables native thermal c
     assert.equal(style.systemMaterialEffect.materialLevel, 10); assert.equal(style.thermoCtrl, true);
     assert.equal(style.barBottomMargin, 'app.float.home_tab_bottom_margin');
   }
-});
-
-test('JumpJump: rebases a mid-air jump to a different target window without changing the landing', () => {
-  const source = game('JumpJump'); source.vm.beginCharge(); source.frames.tick(600); source.vm.endCharge(); source.frames.tick(60);
-  const target = game('JumpJump');
-  target.f.load(base + 'common/ScreenUtils.ets').ScreenUtils.updateFromWindow({
-    getWindowProperties() { return { windowRect: { width: 800, height: 1000 } }; }
-  });
-  assert.equal(target.vm.importContinuation(source.vm.exportContinuation()), true);
-  assert.equal(target.vm.platforms[target.vm.currentIndex].centerX, 144);
-  assert.equal(target.vm.playerX - target.vm.platforms[target.vm.currentIndex].centerX,
-    source.vm.playerX - source.vm.platforms[source.vm.currentIndex].centerX);
-  source.frames.tick(1000); target.frames.tick(1000);
-  assert.equal(target.vm.score, source.vm.score); assert.equal(target.vm.currentIndex, source.vm.currentIndex);
 });
 
 test('UIAbility: native handoff captures data and handles both cold and warm continuation launches', () => {

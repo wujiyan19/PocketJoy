@@ -11,6 +11,7 @@ import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { WhackMoleRules, WhackResult } from '../model/game/WhackMoleModel';
 import { RandomSource, RealRandom } from '../model/game/RandomSource';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 
 const GAME_ID = 'whackmole';
 
@@ -37,6 +38,8 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   /** 退出确认弹窗显隐（F2：对局中返回需确认） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
 
   private rules: WhackMoleRules = new WhackMoleRules();
   private rng: RandomSource;
@@ -76,6 +79,9 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
     this.stopTimers();
     this.autoPaused = false;
     this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     this.legacyRound = false;
     GameDataManager.recordGameStarted(GAME_ID);
     this.score = 0;
@@ -88,7 +94,7 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
 
   private startTimers(): void {
     this.stopTimers();
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING) { return; }
     this.scheduleCountdown();
     // 刷怪
     this.mtimer = setInterval(() => {
@@ -115,6 +121,7 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
    * 中途退出会静默丢失当前得分。
    */
   private settleCurrentScore(): void {
+    if (this.resumePending || this.savedGameRevision !== GameDataManager.getSavedGameRevision()) { return; }
     if (this.score > 0) { GameDataManager.updateHighScore(GAME_ID, this.score); GameDataManager.recordMode(GAME_ID, this.recordDifficulty(), this.score); }
   }
 
@@ -143,6 +150,8 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
       this.autoPaused = true;
       this.status = GameStatus.PAUSED;
     }
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -161,6 +170,7 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
 
   /** 页面返回按钮与系统侧滑共用：进行中或暂停弹确认，其余放行 */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED) {
       gameSound.stop(GAME_ID); this.confirmExit = true;
@@ -176,7 +186,7 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
   }
 
   whack(index: number): void {
-    if (this.status !== GameStatus.PLAYING || this.confirmExit || !this.appVisible) { return; }
+    if (this.status !== GameStatus.PLAYING || this.confirmExit || this.resumePending || !this.appVisible) { return; }
     const result: WhackResult = this.rules.whack(this.holes, index);
     this.holes = result.holes;
     this.score = Math.max(0, this.score + result.delta);
@@ -187,6 +197,7 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
     gameSound.play(GAME_ID, GameSoundEvent.DRAW);
     this.status = GameStatus.OVER;
     this.stopTimers();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     if (this.score > this.highScore) { this.highScore = this.score; }
     GameDataManager.updateHighScore(GAME_ID, this.score); GameDataManager.recordMode(GAME_ID, this.recordDifficulty(), this.score);
   }
@@ -206,9 +217,32 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
     this.autoPaused = false;
     this.stopTimers();
     this.settleCurrentScore();
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER || this.timeLeft <= 0) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.stopTimers();
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    if (!this.resumePending) { return; }
+    this.resumePending = false;
+    if (this.status === GameStatus.PAUSED) {
+      this.status = GameStatus.PLAYING;
+      this.startTimers();
+    }
+  }
 
   hasProgress(): boolean { return this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED; }
 
@@ -257,6 +291,8 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
       this.legacyRound = rulesVersion === 1;
       this.countdownRemainingMs = s.countdownRemainingMs;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       this.appVisible = true;
       this.autoPaused = false;
       if (this.status === GameStatus.PLAYING) { this.status = GameStatus.PAUSED; }

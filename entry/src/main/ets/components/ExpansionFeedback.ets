@@ -14,11 +14,15 @@ export struct ExpansionFeedback {
   private mounted: boolean = false;
 
   aboutToAppear(): void { this.mounted = true; }
-  aboutToDisappear(): void { this.mounted = false; this.cancel(); }
-  cancel(): void {
+  aboutToDisappear(): void { this.mounted = false; this.cancel(false); }
+  cancel(animate: boolean = true): void {
     this.generation++;
     if (this.startTimer >= 0) { clearTimeout(this.startTimer); this.startTimer = -1; }
-    this.getUIContext().animateTo({ duration: 0 }, () => { this.progress = 1; });
+    if (animate) {
+      this.getUIContext().animateTo({ duration: 0 }, () => { this.progress = 1; });
+    } else {
+      this.progress = 1;
+    }
   }
   @Monitor('vm.effectsEnabled')
   visibilityChanged(): void { if (!this.vm.effectsEnabled) { this.cancel(); } }

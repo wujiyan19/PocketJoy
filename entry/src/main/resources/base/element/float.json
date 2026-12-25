@@ -13,10 +13,6 @@
       "value": "500vp"
     },
     {
-      "name": "linerescue_line_width",
-      "value": "5vp"
-    },
-    {
       "name": "play_grid_line_width",
       "value": "0.5vp"
     },
@@ -81,14 +77,6 @@
       "value": "520vp"
     },
     {
-      "name": "brand_banner_icon_size",
-      "value": "56vp"
-    },
-    {
-      "name": "brand_banner_icon_radius",
-      "value": "14vp"
-    },
-    {
       "name": "brand_status_icon_size",
       "value": "48vp"
     },
@@ -137,10 +125,6 @@
       "value": "104vp"
     },
     {
-      "name": "home_recent_card_min_height",
-      "value": "120vp"
-    },
-    {
       "name": "home_recent_icon_size",
       "value": "42vp"
     },
@@ -151,10 +135,6 @@
     {
       "name": "play_history_action_min_height",
       "value": "44vp"
-    },
-    {
-      "name": "collection_signal_height",
-      "value": "180vp"
     },
     {
       "name": "collection_control_height",
@@ -253,36 +233,12 @@
       "value": "24vp"
     },
     {
-      "name": "art_banner_height",
-      "value": "120vp"
-    },
-    {
-      "name": "art_tug_character",
-      "value": "64vp"
-    },
-    {
-      "name": "art_backpack_board_max",
-      "value": "360vp"
-    },
-    {
-      "name": "art_backpack_equipment_height",
-      "value": "64vp"
-    },
-    {
-      "name": "art_backpack_selection_border",
-      "value": "2vp"
-    },
-    {
       "name": "motion_card_press_scale",
       "value": "0.98"
     },
     {
       "name": "motion_button_press_scale",
       "value": "0.96"
-    },
-    {
-      "name": "motion_selection_scale",
-      "value": "1.03"
     },
     {
       "name": "motion_selection_response",

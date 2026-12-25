@@ -10,6 +10,7 @@ import { SemanticColors, RadiusTokens, FontTokens, SpacingTokens } from '../../c
 import { GameHeader } from '../../components/GameHeader';
 import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { GameStatus } from '../../common/GameConstants';
 import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
@@ -27,13 +28,19 @@ export struct BrickBreakerPage {
 
   private boardLength(value: number): number { return value * this.boardScale; }
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.started')
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.started', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
     this.viewModel.setFrameLoop(new DisplayFrameLoop(this.getUIContext()));
     GameLifecycleBus.attach(this.viewModel);
-    if (!GameSessionTransfer.restore(this.viewModel)) { this.viewModel.startGame(); }
+    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+    if (continued || this.viewModel.offerSavedGame()) {
+      if (widgetLaunch.takeResume('brickbreaker')) { this.viewModel.continueSavedGame(); }
+    } else {
+      widgetLaunch.takeResume('brickbreaker');
+      this.viewModel.startGame();
+    }
     this.playTimeStateChanged();
   }
 
@@ -207,7 +214,7 @@ export struct BrickBreakerPage {
                 this.viewModel.launchBall();
               })
           )
-          .stateStyles({ pressed: this.pressedFeedback }).onClick(() => {
+          .onClick(() => {
             this.viewModel.launchBall();
           })
         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
@@ -268,7 +275,18 @@ export struct BrickBreakerPage {
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
 
       // 游戏结束结算弹窗
-      if (this.viewModel.status === GameStatus.OVER) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.status === GameStatus.OVER && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'brickbreaker',
           symbol: $r('sys.symbol.star_fill'),
           symbolColor: SemanticColors.warning,
@@ -287,9 +305,8 @@ export struct BrickBreakerPage {
       // 退出确认弹窗
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }

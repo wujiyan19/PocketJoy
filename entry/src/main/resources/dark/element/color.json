@@ -20,19 +20,58 @@
       "name": "survival_shot_core",
       "value": "#FFE781"
     },
-    { "name": "mahjong_locked_face", "value": "#3D4342" },
-    { "name": "mahjong_locked_ink", "value": "#D5D1C5" },
-    { "name": "linktile_face_1", "value": "#88B7FF" },
-    { "name": "linktile_face_2", "value": "#FF9CAD" },
-    { "name": "linktile_face_3", "value": "#FFD078" },
-    { "name": "linktile_face_4", "value": "#7BDFC0" },
-    { "name": "linktile_face_5", "value": "#CBA5F5" },
-    { "name": "linktile_face_6", "value": "#7AD4EA" },
-    { "name": "linktile_ink", "value": "#20364F" },
-    { "name": "runner_current_lane", "value": "#334743" },
-    { "name": "bus_parking_border", "value": "#718F89" },
-    { "name": "chess_square_maple", "value": "#7A746C" },
-    { "name": "chess_square_walnut", "value": "#4A494B" },
+    {
+      "name": "mahjong_locked_face",
+      "value": "#3D4342"
+    },
+    {
+      "name": "mahjong_locked_ink",
+      "value": "#D5D1C5"
+    },
+    {
+      "name": "linktile_face_1",
+      "value": "#88B7FF"
+    },
+    {
+      "name": "linktile_face_2",
+      "value": "#FF9CAD"
+    },
+    {
+      "name": "linktile_face_3",
+      "value": "#FFD078"
+    },
+    {
+      "name": "linktile_face_4",
+      "value": "#7BDFC0"
+    },
+    {
+      "name": "linktile_face_5",
+      "value": "#CBA5F5"
+    },
+    {
+      "name": "linktile_face_6",
+      "value": "#7AD4EA"
+    },
+    {
+      "name": "linktile_ink",
+      "value": "#20364F"
+    },
+    {
+      "name": "runner_current_lane",
+      "value": "#334743"
+    },
+    {
+      "name": "bus_parking_border",
+      "value": "#718F89"
+    },
+    {
+      "name": "chess_square_maple",
+      "value": "#7A746C"
+    },
+    {
+      "name": "chess_square_walnut",
+      "value": "#4A494B"
+    },
     {
       "name": "xiangqi_line_ink",
       "value": "#C8A77D"
@@ -49,8 +88,14 @@
       "name": "hill_soil",
       "value": "#6F503D"
     },
-    { "name": "mahjong_pair_face", "value": "#39362C" },
-    { "name": "mahjong_pair_edge", "value": "#9B8C69" },
+    {
+      "name": "mahjong_pair_face",
+      "value": "#39362C"
+    },
+    {
+      "name": "mahjong_pair_edge",
+      "value": "#9B8C69"
+    },
     {
       "name": "klotski_exit_frame",
       "value": "#B9976C"
@@ -66,14 +111,6 @@
     {
       "name": "sudoku_grid_edge",
       "value": "#A3B7C7"
-    },
-    {
-      "name": "snake_floor",
-      "value": "#1A2B25"
-    },
-    {
-      "name": "snake_floor_alt",
-      "value": "#20332C"
     },
     {
       "name": "snake_frame",
@@ -148,10 +185,6 @@
       "value": "#262626"
     },
     {
-      "name": "surface_translucent",
-      "value": "#CC1A1A1A"
-    },
-    {
       "name": "scrim",
       "value": "#99060812"
     },
@@ -160,24 +193,8 @@
       "value": "#5C9AFF"
     },
     {
-      "name": "primary_hover",
-      "value": "#6FA8FF"
-    },
-    {
-      "name": "primary_active",
-      "value": "#4A85F0"
-    },
-    {
-      "name": "primary_light",
-      "value": "#1C2E6E"
-    },
-    {
       "name": "accent",
       "value": "#9A83FF"
-    },
-    {
-      "name": "accent_light",
-      "value": "#2A2260"
     },
     {
       "name": "success",
@@ -204,14 +221,6 @@
       "value": "#7784AC"
     },
     {
-      "name": "text_disabled",
-      "value": "#4A5578"
-    },
-    {
-      "name": "text_on_primary",
-      "value": "#0B1135"
-    },
-    {
       "name": "divider",
       "value": "#303030"
     },
@@ -222,38 +231,6 @@
     {
       "name": "border_strong",
       "value": "#344380"
-    },
-    {
-      "name": "gradient_screen_start",
-      "value": "#0A1134"
-    },
-    {
-      "name": "gradient_screen_mid",
-      "value": "#101A4E"
-    },
-    {
-      "name": "gradient_screen_end",
-      "value": "#0A1134"
-    },
-    {
-      "name": "gradient_hero_start",
-      "value": "#2D6CE8"
-    },
-    {
-      "name": "gradient_hero_mid",
-      "value": "#5E4BE0"
-    },
-    {
-      "name": "gradient_hero_end",
-      "value": "#7A5AF8"
-    },
-    {
-      "name": "gradient_brand_start",
-      "value": "#2D6CE8"
-    },
-    {
-      "name": "gradient_brand_end",
-      "value": "#7A5AF8"
     },
     {
       "name": "card_shadow",
@@ -380,14 +357,6 @@
       "value": "#5CABFF"
     },
     {
-      "name": "klotski_normal",
-      "value": "#4FDE9B"
-    },
-    {
-      "name": "klotski_wood_text",
-      "value": "#5B382B"
-    },
-    {
       "name": "mine_num_0",
       "value": "#98A2B8"
     },
@@ -428,102 +397,6 @@
       "value": "#FF6B6B"
     },
     {
-      "name": "badge_snake_start",
-      "value": "#4FDE9B"
-    },
-    {
-      "name": "badge_snake_end",
-      "value": "#2DD482"
-    },
-    {
-      "name": "badge_tetris_start",
-      "value": "#A08FFA"
-    },
-    {
-      "name": "badge_tetris_end",
-      "value": "#8675F8"
-    },
-    {
-      "name": "badge_2048_start",
-      "value": "#FFB84D"
-    },
-    {
-      "name": "badge_2048_end",
-      "value": "#FF8080"
-    },
-    {
-      "name": "badge_whackmole_start",
-      "value": "#FF85B0"
-    },
-    {
-      "name": "badge_whackmole_end",
-      "value": "#FF6B9D"
-    },
-    {
-      "name": "badge_minesweeper_start",
-      "value": "#5CABFF"
-    },
-    {
-      "name": "badge_minesweeper_end",
-      "value": "#3399FF"
-    },
-    {
-      "name": "badge_sudoku_start",
-      "value": "#26DEC4"
-    },
-    {
-      "name": "badge_sudoku_end",
-      "value": "#00D4B4"
-    },
-    {
-      "name": "badge_slidepuzzle_start",
-      "value": "#FF8080"
-    },
-    {
-      "name": "badge_slidepuzzle_end",
-      "value": "#FF6B6B"
-    },
-    {
-      "name": "badge_klotski_start",
-      "value": "#6FA8FF"
-    },
-    {
-      "name": "badge_klotski_end",
-      "value": "#5C9AFF"
-    },
-    {
-      "name": "badge_guessnumber_start",
-      "value": "#FFB33D"
-    },
-    {
-      "name": "badge_guessnumber_end",
-      "value": "#F5A623"
-    },
-    {
-      "name": "badge_memorycard_start",
-      "value": "#B8A3FF"
-    },
-    {
-      "name": "badge_memorycard_end",
-      "value": "#9A83FF"
-    },
-    {
-      "name": "badge_jumpjump_start",
-      "value": "#5EEAD4"
-    },
-    {
-      "name": "badge_jumpjump_end",
-      "value": "#2DD4BF"
-    },
-    {
-      "name": "badge_brickbreaker_start",
-      "value": "#FF8080"
-    },
-    {
-      "name": "badge_brickbreaker_end",
-      "value": "#FF6B6B"
-    },
-    {
       "name": "brick_row_0",
       "value": "#EB857C"
     },
@@ -544,44 +417,12 @@
       "value": "#9988D3"
     },
     {
-      "name": "badge_match3_start",
-      "value": "#5CABFF"
-    },
-    {
-      "name": "badge_match3_end",
-      "value": "#A08FFA"
-    },
-    {
-      "name": "collection_blue",
-      "value": "#98B8F0"
-    },
-    {
-      "name": "collection_green",
-      "value": "#83D9B0"
-    },
-    {
-      "name": "collection_gold",
-      "value": "#F4C475"
-    },
-    {
-      "name": "collection_rose",
-      "value": "#F39AB2"
-    },
-    {
       "name": "collection_ink",
       "value": "#12203A"
     },
     {
       "name": "collection_art_ink",
       "value": "#DAE8FF"
-    },
-    {
-      "name": "playing_card_ink",
-      "value": "#1B2533"
-    },
-    {
-      "name": "playing_card_red",
-      "value": "#B53345"
     },
     {
       "name": "expansion_color_1",
@@ -606,10 +447,6 @@
     {
       "name": "expansion_color_6",
       "value": "#7AD4EA"
-    },
-    {
-      "name": "expansion_road_edge",
-      "value": "#DAE8FF"
     },
     {
       "name": "play_board_background",

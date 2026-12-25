@@ -11,7 +11,6 @@ export class GameCardData {
   gameId: string = '';
   gameName: string = '';
   description: string = '';
-  gameIcon: Resource | string = $r('app.media.game_2048');
   saved2048: boolean = false;
   savedSudoku: boolean = false;
 }
@@ -21,12 +20,13 @@ export class GameCards {
   static data(context: Context): formBindingData.FormBindingData {
     const daily: DailyFeaturedViewModel = new DailyFeaturedViewModel();
     daily.update(GameDataManager.getAllGames());
-    const game: GameInfo = daily.recommendations[0];
     const data: GameCardData = new GameCardData();
-    data.gameId = game.id;
-    data.gameName = resolveString(game.name, context);
-    data.description = resolveString(game.description, context);
-    data.gameIcon = game.icon;
+    if (daily.recommendations.length > 0) {
+      const game: GameInfo = daily.recommendations[0];
+      data.gameId = game.id;
+      data.gameName = resolveString(game.name, context);
+      data.description = resolveString(game.description, context);
+    }
     data.saved2048 = GameDataManager.getSavedGame('2048').length > 0;
     data.savedSudoku = GameDataManager.getSavedGame('sudoku').length > 0;
     return formBindingData.createFormBindingData(data);

@@ -7,6 +7,8 @@ import { SettingsSwitchRow } from './SettingsSwitchRow';
 import { SettingsVolumeRow } from './SettingsVolumeRow';
 import { GameSound, gameSound } from '../common/GameSound';
 import { GameDataManager } from '../model/GameData';
+import { Haptics } from '../common/Haptics';
+import { SafeAreaInsets, SafeAreaState } from '../common/SafeAreaInsets';
 
 @ComponentV2
 export struct GameSettingsPanel {
@@ -27,10 +29,20 @@ export struct GameSettingsPanel {
   @Param onClose: () => void = () => {};
   @Local showRules: boolean = false;
   @Local sound: GameSound = gameSound;
+  @Local hapticsEnabled: boolean = GameDataManager.getSetting('hapticsEnabled', true);
+  @Local safeArea: SafeAreaState = SafeAreaInsets.state;
   difficultyLabel(diff: GameDifficulty): Resource {
     if (this.gameId === '2048') {
       return diff === GameDifficulty.EASY ? $r('app.string.mode_2048_5') :
         diff === GameDifficulty.HARD ? $r('app.string.mode_2048_20') : $r('app.string.mode_2048_10');
+    }
+    if (this.gameId === 'minesweeper') {
+      return diff === GameDifficulty.EASY ? $r('app.string.mode_minesweeper_easy') :
+        diff === GameDifficulty.HARD ? $r('app.string.mode_minesweeper_hard') : $r('app.string.mode_minesweeper_normal');
+    }
+    if (this.gameId === 'spider') {
+      return diff === GameDifficulty.EASY ? $r('app.string.mode_spider_easy') :
+        diff === GameDifficulty.HARD ? $r('app.string.mode_spider_hard') : $r('app.string.mode_spider_normal');
     }
     return getDifficultyLabel(diff);
   }
@@ -106,7 +118,8 @@ export struct GameSettingsPanel {
           .width('100%').textAlign(TextAlign.Start)
         if (this.showDifficulty) {
           Column({ space: SpacingTokens.md }) {
-            Text(this.gameId === '2048' ? $r('app.string.mode_2048_rules') : $r('app.string.game_settings_difficulty')).fontFamily(FontTokens.family)
+            Text(this.gameId === '2048' ? $r('app.string.mode_2048_rules') :
+              this.gameId === 'spider' ? $r('app.string.mode_spider_rules') : $r('app.string.game_settings_difficulty')).fontFamily(FontTokens.family)
               .fontSize(FontTokens.sizeBodyLarge).fontWeight(FontTokens.weightMedium)
               .fontColor(SemanticColors.textPrimary)
             Row({ space: SpacingTokens.sm }) {
@@ -143,6 +156,14 @@ export struct GameSettingsPanel {
           Divider().color(SemanticColors.divider)
             .margin({ left: SpacingTokens.base, right: SpacingTokens.base })
           SettingsVolumeRow()
+          Divider().color(SemanticColors.divider)
+            .margin({ left: SpacingTokens.base, right: SpacingTokens.base })
+          SettingsSwitchRow({ title: $r('app.string.settings_haptics'), detail: $r('app.string.settings_haptics_desc'),
+            isOn: this.hapticsEnabled, onToggle: (value: boolean) => {
+              this.hapticsEnabled = value;
+              GameDataManager.setSetting('hapticsEnabled', value);
+              if (value) { Haptics.success(); }
+            } })
         }.width('100%').backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.lg)
         Column({ space: SpacingTokens.sm }) {
           this.ActionRow($r('app.string.game_settings_rules'), '', $r('sys.symbol.list_bullet'), () => { this.showRules = !this.showRules; },
@@ -172,7 +193,7 @@ export struct GameSettingsPanel {
           .id('game-settings-return')
           .onClick(() => { this.onClose(); })
       }.width('100%').constraintSize({ maxWidth: $r('app.float.collection_board_max') })
-        .padding({ left: SpacingTokens.base, right: SpacingTokens.base, top: SpacingTokens.sm, bottom: SpacingTokens.xl })
+        .padding({ left: SpacingTokens.base, right: SpacingTokens.base, top: SpacingTokens.sm, bottom: SpacingTokens.xl + this.safeArea.bottom })
     }.width('100%').height('100%').id('game-settings-panel')
       .backgroundColor(SemanticColors.bg).borderRadius(RadiusTokens.xl)
   }

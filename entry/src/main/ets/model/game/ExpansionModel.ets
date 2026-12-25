@@ -5,14 +5,13 @@ import { ExpansionPhysics } from './ExpansionPhysics';
 import { BlackholeLevels } from './ToyLevelRules';
 import { ExpansionAdventure, WarehouseTile, warehouseGoalsFilled, warehouseTile } from './ExpansionAdventure';
 import { SOKOBAN_LEVELS } from './SokobanLevels';
-import { ExpansionTable, CHARACTER_PARTS, CHARACTER_RECIPES } from './ExpansionTable';
+import { ExpansionTable } from './ExpansionTable';
 import { ExpansionArcade } from './ExpansionArcade';
 import { ExpansionMatching, MATCHING_IDS } from './ExpansionMatching';
 import { ExpansionSorting, SORTING_IDS } from './ExpansionSorting';
 import { ExpansionAction, ACTION_IDS } from './ExpansionAction';
 import { ExpansionSports, SPORTS_IDS } from './ExpansionSports';
 import { ExpansionChess, CHESS_IDS } from './ExpansionChess';
-import { ExpansionPoker, POKER_IDS } from './ExpansionPoker';
 import { ExpansionCards, CARD_IDS } from './ExpansionCards';
 import { ExpansionBrain, BRAIN_IDS } from './ExpansionBrain';
 import { ExpansionLife, LIFE_IDS } from './ExpansionLife';
@@ -28,7 +27,7 @@ const PREVIOUS_SOKOBAN_TERRAIN: number[] = [
 const SOKOBAN_CAMPAIGN_VARIANT: number = 2;
 
 export const PLAYABLE_EXPANSION_IDS: string[] = ['blockfit', 'tilestack', 'bubbleshooter', 'fruitmerge', 'watersort', 'arrowclear', 'screwout', 'parkingjam',
-  'runner', 'blackhole', 'fisheat', 'sokoban', 'pipes', 'differences', 'roomdefense', 'basketball', 'solitaire', 'characters', 'rhythm', 'restaurant', ...MATCHING_IDS, ...SORTING_IDS, ...ACTION_IDS, ...SPORTS_IDS, ...POKER_IDS, 'mahjong', ...CHESS_IDS, 'ludo', 'spider', 'freecell', ...BRAIN_IDS, ...LIFE_IDS];
+  'runner', 'blackhole', 'fisheat', 'sokoban', 'solitaire', 'rhythm', ...MATCHING_IDS, ...SORTING_IDS, ...ACTION_IDS, ...SPORTS_IDS, ...CHESS_IDS, ...CARD_IDS, ...BRAIN_IDS, ...LIFE_IDS];
 
 export class ExpansionModel {
   state: ExpansionState = new ExpansionState();
@@ -43,7 +42,6 @@ export class ExpansionModel {
   actionGames: ExpansionAction;
   sports: ExpansionSports;
   chess: ExpansionChess;
-  poker: ExpansionPoker;
   cards: ExpansionCards;
   brain: ExpansionBrain;
   life: ExpansionLife;
@@ -53,13 +51,13 @@ export class ExpansionModel {
     this.table = new ExpansionTable(random); this.arcade = new ExpansionArcade(random);
     this.matching = new ExpansionMatching(random); this.sorting = new ExpansionSorting(random);
     this.actionGames = new ExpansionAction(random); this.sports = new ExpansionSports(random);
-    this.chess = new ExpansionChess(random); this.poker = new ExpansionPoker(random); this.cards = new ExpansionCards(random);
+    this.chess = new ExpansionChess(random); this.cards = new ExpansionCards(random);
     this.brain = new ExpansionBrain(random); this.life = new ExpansionLife(random);
   }
   start(id: string, level: number): void {
     this.state = new ExpansionState(); this.state.id = id; this.state.level = level; this.history = [];
     if (BRAIN_IDS.includes(id)) { this.brain.start(this.state); } else if (LIFE_IDS.includes(id)) { this.life.start(this.state);
-    } else if (CHESS_IDS.includes(id)) { this.chess.start(this.state); } else if (POKER_IDS.includes(id)) { this.poker.start(this.state); } else if (CARD_IDS.includes(id)) { this.cards.start(this.state);
+    } else if (CHESS_IDS.includes(id)) { this.chess.start(this.state); } else if (CARD_IDS.includes(id)) { this.cards.start(this.state);
     } else if (ACTION_IDS.includes(id)) { this.actionGames.start(this.state); } else if (SPORTS_IDS.includes(id)) { this.sports.start(this.state);
     } else if (MATCHING_IDS.includes(id)) { this.matching.start(this.state); } else if (SORTING_IDS.includes(id)) { this.sorting.start(this.state);
     } else if (this.isTable()) { this.table.start(this.state); } else if (this.isArcade()) { this.arcade.start(this.state);
@@ -73,9 +71,16 @@ export class ExpansionModel {
     this.history = [];
     this.adventure.start(this.state);
   }
-  private isAdventure(): boolean { return ['runner', 'blackhole', 'fisheat', 'sokoban', 'pipes', 'differences'].includes(this.state.id); }
-  private isTable(): boolean { return this.state.id === 'solitaire' || this.state.id === 'characters'; }
-  private isArcade(): boolean { return ['roomdefense', 'basketball', 'rhythm', 'restaurant'].includes(this.state.id); }
+  startScrewOutWithSeed(level: number, seed: number): void {
+    this.state = new ExpansionState();
+    this.state.id = 'screwout';
+    this.state.level = level;
+    this.history = [];
+    ExpansionScrews.startWithSeed(this.state, seed);
+  }
+  private isAdventure(): boolean { return ['runner', 'blackhole', 'fisheat', 'sokoban'].includes(this.state.id); }
+  private isTable(): boolean { return this.state.id === 'solitaire'; }
+  private isArcade(): boolean { return this.state.id === 'rhythm'; }
   realtime(): boolean { return this.brain.realtime(this.state.id) || this.state.id === 'fishing' || this.actionGames.realtime(this.state.id) || this.sports.realtime(this.state.id) || this.isArcade() || ['bubbleshooter', 'fruitmerge', 'runner', 'blackhole', 'fisheat'].includes(this.state.id); }
   tap(index: number): void {
     if (!V.integer(index, 0, 1000) || this.state.outcome !== 0 || (this.realtime() && this.state.id !== 'runner' && !this.isArcade() && !ACTION_IDS.includes(this.state.id) && !SPORTS_IDS.includes(this.state.id) && !BRAIN_IDS.includes(this.state.id) && !LIFE_IDS.includes(this.state.id))) { return; }
@@ -87,19 +92,24 @@ export class ExpansionModel {
     if (this.state.id === 'runner') { this.adventure.tap(this.state, index); return; }
     const previous: ExpansionState = snapshotExpansion(this.state, this.history[this.history.length - 1]);
     if (BRAIN_IDS.includes(this.state.id)) { this.brain.tap(this.state, index); } else if (LIFE_IDS.includes(this.state.id)) { this.life.tap(this.state, index);
-    } else if (CHESS_IDS.includes(this.state.id)) { this.chess.tap(this.state, index, !this.deferComputerTurns); } else if (POKER_IDS.includes(this.state.id)) { this.poker.tap(this.state, index, !this.deferComputerTurns); } else if (CARD_IDS.includes(this.state.id)) { this.cards.tap(this.state, index, !this.deferComputerTurns);
+    } else if (CHESS_IDS.includes(this.state.id)) { this.chess.tap(this.state, index, !this.deferComputerTurns); } else if (CARD_IDS.includes(this.state.id)) { this.cards.tap(this.state, index);
     } else if (ACTION_IDS.includes(this.state.id)) { this.actionGames.tap(this.state, index); } else if (SPORTS_IDS.includes(this.state.id)) { this.sports.tap(this.state, index);
     } else if (MATCHING_IDS.includes(this.state.id)) { this.matching.tap(this.state, index); } else if (SORTING_IDS.includes(this.state.id)) { this.sorting.tap(this.state, index);
     } else if (this.isTable()) { this.table.tap(this.state, index); } else if (this.isAdventure()) { this.adventure.tap(this.state, index); } else { this.puzzle.tap(this.state, index); }
-    if (!sameExpansionState(this.state, previous)) { this.history.push(previous); if (this.history.length > 120) { this.history.shift(); } }
+    if (!sameExpansionState(this.state, previous)) {
+      const savedSelected: number = this.state.selected;
+      this.state.selected = previous.selected;
+      const selectionOnly: boolean = sameExpansionState(this.state, previous);
+      this.state.selected = savedSelected;
+      if (!selectionOnly) {
+        this.history.push(previous);
+        if (this.history.length > 120) { this.history.shift(); }
+      }
+    }
   }
   choose(index: number): void {
     if (!V.integer(index, 0, 1000) || this.state.outcome !== 0) { return; }
-    if (ACTION_IDS.includes(this.state.id)) { this.actionGames.choose(this.state, index); }
     if (CHESS_IDS.includes(this.state.id)) { this.chess.choose(this.state, index); }
-    if (BRAIN_IDS.includes(this.state.id)) { this.brain.choose(this.state, index); }
-    if (LIFE_IDS.includes(this.state.id)) { this.life.choose(this.state, index); }
-    if (SORTING_IDS.includes(this.state.id) && this.state.outcome === 0 && V.integer(index, 0, 1000)) { this.sorting.choose(this.state, index); }
     if (this.state.id === 'blockfit' && this.state.outcome === 0 && V.integer(index, 0, 2) && this.state.tray[index] >= 0) { this.state.selected = index; }
   }
   action(): boolean {
@@ -107,8 +117,17 @@ export class ExpansionModel {
     const previous: ExpansionState = snapshotExpansion(this.state, this.history[this.history.length - 1]);
     if (MATCHING_IDS.includes(this.state.id)) {
       if (!this.matching.action(this.state)) { return false; }
-    } else if (this.state.id === 'characters') { this.table.checkWord(this.state); }
-    if (!sameExpansionState(this.state, previous)) { this.history.push(previous); if (this.history.length > 120) { this.history.shift(); } }
+    }
+    if (!sameExpansionState(this.state, previous)) {
+      const savedSelected: number = this.state.selected;
+      this.state.selected = previous.selected;
+      const selectionOnly: boolean = sameExpansionState(this.state, previous);
+      this.state.selected = savedSelected;
+      if (!selectionOnly) {
+        this.history.push(previous);
+        if (this.history.length > 120) { this.history.shift(); }
+      }
+    }
     return true;
   }
   activate(): void {
@@ -122,9 +141,8 @@ export class ExpansionModel {
     if (this.state.id === 'untangle') { this.sorting.aim(this.state, x, y); return; }
     if (ACTION_IDS.includes(this.state.id)) { this.actionGames.aim(this.state, x, y); return; }
     if (SPORTS_IDS.includes(this.state.id)) { this.sports.aim(this.state, x, y); return; }
-    if (BRAIN_IDS.includes(this.state.id)) { this.brain.aim(this.state, x, y); return; }
-    if (LIFE_IDS.includes(this.state.id)) { return; }
-    if (this.isArcade()) { this.arcade.aim(this.state, x, y); } else if (this.isAdventure()) { this.adventure.aim(this.state, x, y); } else { this.physics.aim(this.state, x, y); }
+    if (BRAIN_IDS.includes(this.state.id) || LIFE_IDS.includes(this.state.id) || this.isArcade()) { return; }
+    if (this.isAdventure()) { this.adventure.aim(this.state, x, y); } else { this.physics.aim(this.state, x, y); }
   }
   releaseNode(): void { if (this.state.id === 'untangle') { this.state.selected = -1; } }
   releaseControls(): void { this.actionGames.release(this.state); this.sports.release(this.state); this.life.release(this.state); }
@@ -138,18 +156,14 @@ export class ExpansionModel {
   needsComputerTurn(): boolean {
     if (this.state.outcome !== 0) { return false; }
     if (CHESS_IDS.includes(this.state.id)) { return this.chess.needsComputerTurn(this.state); }
-    if (POKER_IDS.includes(this.state.id)) { return this.poker.needsComputerTurn(this.state); }
-    if (this.state.id === 'mahjong' || this.state.id === 'ludo') { return this.cards.needsComputerTurn(this.state); }
     return false;
   }
   computerPlayer(): number {
-    return this.state.id === 'ludo' ? this.state.next : this.state.id === 'mahjong' ? this.state.next + 1 : this.state.cursor + 1;
+    return this.state.cursor + 1;
   }
   computerTurn(): void {
     if (!this.needsComputerTurn()) { return; }
-    if (CHESS_IDS.includes(this.state.id)) { this.chess.computerTurn(this.state); }
-    else if (POKER_IDS.includes(this.state.id)) { this.poker.computerTurn(this.state); }
-    else { this.cards.computerTurn(this.state); }
+    this.chess.computerTurn(this.state);
   }
   undo(): void {
     if (this.canUndo()) {
@@ -163,10 +177,6 @@ export class ExpansionModel {
       this.startSokobanLevel(Math.min(level, SOKOBAN_LEVELS.length));
       return;
     }
-    // Older automatic Mahjong snapshots kept next=1 after drawing for the human.
-    // A pending computer turn instead leaves the human one tile short.
-    if (s.id === 'mahjong' && s.outcome === 0 && s.data[0] === 0 && s.next !== 0 &&
-      s.piles[0].cards.length === 14 - s.data[4] * 3) { s.next = 0; }
     this.state = s; this.history = [];
   }
 
@@ -174,22 +184,22 @@ export class ExpansionModel {
     if (!V.integer(s.variant ?? 0, 0, 10)) { return false; }
     if (s === null || !PLAYABLE_EXPANSION_IDS.includes(s.id) || s.id !== this.state.id || !V.integer(s.level, 0, 2) ||
       !V.integer(s.cols, 1, 15) || !V.integer(s.rows, 1, 15) || !V.integer(s.score, 0, 10000000) ||
-      !V.integer(s.moves, 0, 1000000) || !V.integer(s.outcome, 0, 2) || !V.integer(s.selected, -1, s.id === 'mahjong' ? 135 : 120) || !V.integer(s.cursor, 0, 180) ||
+      !V.integer(s.moves, 0, 1000000) || !V.integer(s.outcome, 0, 2) || !V.integer(s.selected, -1, 120) || !V.integer(s.cursor, 0, 180) ||
       !V.integer(s.errors, 0, 100000) || !V.integer(s.goal, 0, 10000) || !V.integer(s.next, 0, 1000) ||
       !V.integer(s.phase, 0, 1) || !V.integer(s.serial, 1, 1000000) || !V.finite(s.time) || s.time < 0 ||
       !V.finite(s.cooldown) || s.cooldown < (s.id === 'beatjump' ? -0.18 : 0) || s.cooldown > 30 || !Array.isArray(s.board) || s.board.length > 180 ||
       !V.numbers(s.board, s.board.length, 0, 1000) || !Array.isArray(s.tray) || s.tray.length > 180 ||
       !V.numbers(s.tray, s.tray.length, -1, 180) || !Array.isArray(s.target) || s.target.length > 512 ||
-      !V.numbers(s.target, s.target.length, 0, CHESS_IDS.includes(s.id) ? 1000002 : s.id === 'untangle' ? 438 : ACTION_IDS.includes(s.id) || s.id === 'linerescue' ? 460 : 180) || !Array.isArray(s.pieces) || s.pieces.length > (s.id === 'spider' ? 104 : 60) ||
-      !Array.isArray(s.data) || s.data.length > (s.id === 'linktiles' ? 128 : s.id === 'dots' ? 25 : 20) || !V.numbers(s.data, s.data.length, 0, 1000000) || !Array.isArray(s.piles) || s.piles.length > (s.id === 'freecell' ? 16 : 13) ||
-      (s.id !== 'solitaire' && !POKER_IDS.includes(s.id) && !CARD_IDS.includes(s.id) && s.piles.length !== 0)) { return false; }
+      !V.numbers(s.target, s.target.length, 0, CHESS_IDS.includes(s.id) ? 2147483646 : s.id === 'untangle' ? 438 : ACTION_IDS.includes(s.id) ? 460 : 180) || !Array.isArray(s.pieces) || s.pieces.length > (s.id === 'spider' ? 104 : 60) ||
+      !Array.isArray(s.data) || s.data.length > (s.id === 'linktiles' ? 128 : 20) || !V.numbers(s.data, s.data.length, 0, 1000000) || !Array.isArray(s.piles) || s.piles.length > (s.id === 'freecell' ? 16 : 13) ||
+      (s.id !== 'solitaire' && !CARD_IDS.includes(s.id) && s.piles.length !== 0)) { return false; }
     for (let i: number = 0; i < s.piles.length; i++) {
       const pile: ExpansionPile = s.piles[i]; if (pile === null || !Array.isArray(pile.cards) || pile.cards.length > 136 || !V.numbers(pile.cards, pile.cards.length, 0, 135)) { return false; }
     }
     const ids: number[] = [];
     for (let i: number = 0; i < s.pieces.length; i++) {
       const p: ExpansionPiece = s.pieces[i];
-      if (p === null || !V.integer(p.id, 0, 1000000) || ids.includes(p.id) || !V.integer(p.kind, 0, LIFE_IDS.includes(s.id) ? 61 : BRAIN_IDS.includes(s.id) ? 58 : CARD_IDS.includes(s.id) ? 52 : ACTION_IDS.includes(s.id) || SPORTS_IDS.includes(s.id) ? 44 : 23) ||
+      if (p === null || !V.integer(p.id, 0, 1000000) || ids.includes(p.id) || !V.integer(p.kind, 0, LIFE_IDS.includes(s.id) ? 61 : BRAIN_IDS.includes(s.id) ? 58 : CARD_IDS.includes(s.id) ? 51 : ACTION_IDS.includes(s.id) || SPORTS_IDS.includes(s.id) ? 44 : 23) ||
         !V.integer(p.color, 0, 9) || !V.integer(p.owner, -1, 10) || typeof p.alive !== 'boolean' ||
         !V.finite(p.x) || !V.finite(p.y) || !V.finite(p.w) || !V.finite(p.h) || !V.finite(p.r) ||
         !V.finite(p.vx) || !V.finite(p.vy) || Math.abs(p.vx) > 1000 || Math.abs(p.vy) > 1000 ||
@@ -200,7 +210,6 @@ export class ExpansionModel {
     if (ACTION_IDS.includes(s.id)) { return this.actionGames.valid(s); }
     if (SPORTS_IDS.includes(s.id)) { return this.sports.valid(s); }
     if (CHESS_IDS.includes(s.id)) { return this.chess.valid(s); }
-    if (POKER_IDS.includes(s.id)) { return this.poker.valid(s); }
     if (CARD_IDS.includes(s.id)) { return this.cards.valid(s); }
     if (BRAIN_IDS.includes(s.id)) { return this.brain.valid(s); }
     if (LIFE_IDS.includes(s.id)) { return this.life.valid(s); }
@@ -215,19 +224,10 @@ export class ExpansionModel {
       }
       return cards.length === 52 && new Set<number>(cards).size === 52 && s.pieces.every((p: ExpansionPiece, i: number) => p.id === i && p.kind === 12 && V.integer(p.w, 0, 1));
     }
-    if (s.id === 'characters') { return V.integer(s.cursor, 0, CHARACTER_RECIPES.length - 1) && s.goal === 8 && s.pieces.length === 0 &&
-      V.numbers(s.board, 6, 0, CHARACTER_PARTS.length - 1) && new Set<number>(s.board).size === 6 && s.tray.length <= 3 &&
-      s.tray.every((v: number) => s.board.includes(v)) && s.target.join(',') === CHARACTER_RECIPES[s.cursor].parts.join(',') && s.errors <= 3; }
-    if (['roomdefense', 'basketball', 'rhythm', 'restaurant'].includes(s.id)) {
+    if (s.id === 'rhythm') {
       if (s.pieces.some((p: ExpansionPiece) => !p.alive || p.id >= s.serial)) { return false; }
-      if (s.id === 'roomdefense') { return V.numbers(s.data, 2, 0, 1000000) && s.data[1] <= 100 && s.goal === 12 + s.level * 6 && s.cursor <= s.goal &&
-        s.board.length === 0 && s.pieces.length >= 1 && s.pieces[0].kind === 13 && s.pieces.every((p: ExpansionPiece) => p.kind >= 13 && p.kind <= 15 && p.x >= 0 && p.x <= 360 && p.y >= -20 && p.y <= 460); }
-      if (s.id === 'basketball') { return V.numbers(s.data, 1, 0, 7) && s.next === 16 && s.moves <= 16 && s.pieces.length >= 1 && s.pieces.length <= 2 &&
-        s.pieces[0].kind === 16 && s.pieces.every((p: ExpansionPiece) => p.kind === 16 || p.kind === 17) && s.goal === 5 + s.level && s.board.length === 0; }
-      if (s.id === 'rhythm') { return s.goal === 32 + s.level * 8 && V.numbers(s.target, s.goal, 0, 3) && s.cursor <= s.goal && s.errors <= 5 &&
-        s.board.length === 0 && s.pieces.every((p: ExpansionPiece) => p.kind === 18 && V.integer(p.owner, 0, 3) && p.y >= -20 && p.y <= 442); }
-      return V.numbers(s.data, 1, 0, 1000000) && V.numbers(s.board, 3, 0, 1000) && s.errors <= 5 && s.goal === 10 + s.level * 5 &&
-        s.pieces.every((p: ExpansionPiece) => (p.kind === 19 || p.kind === 20) && V.integer(p.color, 0, 2) && p.age > 0 && p.age <= 30);
+      return s.goal === 32 + s.level * 8 && V.numbers(s.target, s.goal, 0, 3) && s.cursor <= s.goal && s.errors <= 5 &&
+        s.board.length === 0 && s.pieces.every((p: ExpansionPiece) => p.kind === 18 && V.integer(p.owner, 0, 3) && p.y >= -20 && p.y <= 442);
     }
     if (s.id === 'blockfit') { return s.cols === (s.variant === 1 ? 6 : 6 + s.level) && s.rows === s.cols && s.board.length === s.cols * s.rows &&
       V.numbers(s.board, s.board.length, 0, 3) && V.numbers(s.tray, 3, -1, 9) && V.integer(s.selected, -1, 2) &&
@@ -296,14 +296,6 @@ export class ExpansionModel {
       }
       return s.board.filter((tile: number) => tile === WarehouseTile.Goal || tile === WarehouseTile.StarGoal).length === s.goal;
     }
-    if (s.id === 'pipes') {
-      return s.cols === 4 + s.level && s.rows === s.cols && V.numbers(s.board, s.cols * s.rows, 1, 15) &&
-        V.numbers(s.target, s.board.length, 1, 15) && s.pieces.length === 0 && s.cursor < s.board.length &&
-        V.numbers(s.tray, s.tray.length, 0, s.board.length - 1) && new Set<number>(s.tray).size === s.tray.length;
-    }
-    if (s.id === 'differences') { return s.cols === 5 && s.rows === 5 && V.numbers(s.board, 25, 1, 6) && s.pieces.length === 0 &&
-      V.numbers(s.target, 3 + s.level, 0, 24) && new Set<number>(s.target).size === s.target.length &&
-      s.tray.every((i: number) => s.target.includes(i)) && new Set<number>(s.tray).size === s.tray.length && s.errors <= 3; }
     if (['runner', 'blackhole', 'fisheat'].includes(s.id)) {
       const kind: number = s.id === 'runner' ? 6 : s.id === 'blackhole' ? 8 : 10;
       return s.board.length === 0 && s.tray.length === 0 && s.pieces.length >= 1 && s.pieces[0].kind === kind &&

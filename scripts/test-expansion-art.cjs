@@ -6,8 +6,8 @@ const manifest=JSON.parse(fs.readFileSync('docs/art/expansion-art-manifest.json'
 const f=fixture(),data=f.data(),Art=f.load('entry/src/main/ets/common/ExpansionArt.ets').ExpansionArt;
 let count=0;
 const test=(name,fn)=>{fn();count++;console.log('PASS '+name);};
-test('all 60 available game icons exist, with retained expansion gameplay resource mappings',()=>{
- const games=data.getAllGames();assert.equal(games.length,60);assert.equal(manifest.games.length,67);
+test('all 60 available game icons exist, with active expansion gameplay resource mappings',()=>{
+ const games=data.getAllGames();assert.equal(games.length,60);assert.equal(manifest.games.length,39);
  for(const theme of ['base','dark']) {
   const icons=[];
   for(const g of games){
@@ -24,7 +24,7 @@ test('all 60 available game icons exist, with retained expansion gameplay resour
  }
  for(const theme of ['base','dark']){
   const icons=[];for(const g of manifest.games){assert.equal(Art.board(g.id),'app.media.'+g.board);const svg=fs.readFileSync(`entry/src/main/resources/${theme}/media/${g.icon}.svg`,'utf8');assert(!svg.includes('<text'));icons.push(svg);}
-  assert.equal(new Set(icons).size,67,'visually distinct icons');
+  assert.equal(new Set(icons).size,39,'visually distinct icons');
  }
 });
 test('every generated SVG is self-contained with valid local paint references',()=>{
@@ -34,19 +34,20 @@ test('all media references resolve and new strings cover every locale',()=>{
  const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(dir+'/'+e.name):[dir+'/'+e.name]);
  const media=[...fs.readdirSync('entry/src/main/resources/base/media'),...fs.readdirSync('AppScope/resources/base/media')].map(n=>n.replace(/\.[^.]+$/,''));
  for(const file of walk('entry/src/main/ets').filter(p=>p.endsWith('.ets')))for(const m of fs.readFileSync(file,'utf8').matchAll(/\$r\('app.media.([^']+)'/g))assert(media.includes(m[1]),`${file}/${m[1]}`);
- for(const lang of ['base','zh_CN','en_US']){const strings=JSON.parse(fs.readFileSync(`entry/src/main/resources/${lang}/element/string.json`)).string;for(const name of ['art_try_again','art_ludo_token'])assert(strings.some(s=>s.name===name&&s.value));}
+ for(const lang of ['base','zh_CN','en_US']){const strings=JSON.parse(fs.readFileSync(`entry/src/main/resources/${lang}/element/string.json`)).string;for(const name of ['art_try_again'])assert(strings.some(s=>s.name===name&&s.value));}
 });
 const vm=id=>{const v=f.vm('ExpansionViewModel');v.init(id);v.startGame();return v;};
 test('legal scoring produces one gain burst; invalid input produces none',()=>{
  const v=vm('blockfit'),serial=v.feedbackSerial;v.tap(-1);assert.equal(v.feedbackSerial,serial);v.tap(0);assert(v.state.score>0);assert.equal(v.feedbackSerial,serial+1);assert.equal(v.feedbackKind,1);assert.equal(v.feedbackGain,v.state.score);
 });
 test('wrong answers produce an error burst; undo and restart clear transient feedback',()=>{
- const v=vm('differences'),serial=v.feedbackSerial;v.tap(v.state.board.findIndex((_,i)=>!v.state.target.includes(i)));assert.equal(v.feedbackKind,2);assert.equal(v.feedbackSerial,serial+1);v.undo();assert.equal(v.feedbackKind,0);assert.equal(v.feedbackGain,0);v.startGame();assert.equal(v.feedbackKind,0);assert.equal(v.feedbackGain,0);
+ const v=vm('arrowclear');v.model.state.board.fill(0);v.model.state.board[0]=2;v.model.state.board[1]=4;v.sync(false);
+ const serial=v.feedbackSerial;v.tap(0);assert.equal(v.feedbackKind,2);assert.equal(v.feedbackSerial,serial+1);v.undo();assert.equal(v.feedbackKind,0);assert.equal(v.feedbackGain,0);v.startGame();assert.equal(v.feedbackKind,0);assert.equal(v.feedbackGain,0);
 });
 test('pause, background, exit confirmation and disposal disable feedback',()=>{
  const v=vm('runner');v.togglePause();assert(!v.effectsEnabled);v.onAppHidden();v.onAppShown();assert(!v.effectsEnabled);v.togglePause();assert(v.effectsEnabled);v.requestBack();assert(!v.effectsEnabled);v.dismissExitConfirm();assert(v.effectsEnabled);v.onAppHidden();assert(!v.effectsEnabled);v.dispose();assert(!v.effectsEnabled);
 });
 test('continuation restores gameplay without replaying a score burst; terminal state disables effects',()=>{
- const v=vm('differences');v.tap(v.state.target[0]);const payload=v.exportContinuation(),restored=vm('differences');assert(restored.importContinuation(payload));assert.equal(restored.feedbackKind,0);assert.equal(restored.feedbackGain,0);for(const i of restored.state.target.slice(1))restored.tap(i);assert.equal(restored.state.outcome,1);assert(!restored.effectsEnabled);restored.onAppHidden();restored.onAppShown();assert(!restored.effectsEnabled);assert(!restored.exportContinuation().includes('feedback'));
+ const v=vm('arrowclear');v.tap(v.state.target[0]);const payload=v.exportContinuation(),restored=vm('arrowclear');assert(restored.importContinuation(payload));assert.equal(restored.feedbackKind,0);assert.equal(restored.feedbackGain,0);for(const i of restored.state.target.slice(1))restored.tap(i);assert.equal(restored.state.outcome,1);assert(!restored.effectsEnabled);restored.onAppHidden();restored.onAppShown();assert(!restored.effectsEnabled);assert(!restored.exportContinuation().includes('feedback'));
 });
 console.log(`${count}/${count} art and feedback checks passed`);

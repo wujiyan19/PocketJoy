@@ -4,8 +4,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const ts = require(process.env.ARKTS_TYPESCRIPT_PATH ||
-  'C:/Program Files/Huawei/DevEco Studio/tools/ohpm/node_modules/typescript/lib/typescript.js');
+function loadTypeScript() {
+  if (process.env.ARKTS_TYPESCRIPT_PATH) { return require(process.env.ARKTS_TYPESCRIPT_PATH); }
+  try { return require('typescript'); } catch {}
+  return require('C:/Program Files/Huawei/DevEco Studio/tools/ohpm/node_modules/typescript/lib/typescript.js');
+}
+const ts = loadTypeScript();
 const { fixture, Frames } = require('./test-performance.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [];
@@ -59,25 +63,6 @@ function disjointIds(oldItems, newItems) {
   const oldIds = new Set(oldItems.map(item => item.id));
   assert.ok(newItems.every(item => !oldIds.has(item.id)), 'new objects must not bind an old subtree');
   assert.equal(new Set(newItems.map(item => item.id)).size, newItems.length);
-}
-function jumpKeys(vm) {
-  const text=source('archive/jumpjump/JumpJumpPage.ets');
-  const expression=/\}, \(p: PlatformData\) => (.+)\)/.exec(text)[1];
-  const key=new Function('p',`return ${expression};`);
-  return vm.platforms.map(p=>key.call({viewModel:vm},p));
-}
-function disjointKeys(before,after) {
-  const old=new Set(before);
-  assert.ok(after.every(key=>!old.has(key)),'new platform objects must not bind an old subtree');
-  assert.equal(new Set(after).size,after.length);
-}
-function retainedWithKeys(oldItems,newItems,before,after) {
-  const bound=new Map(oldItems.map((item,index)=>[before[index],item]));
-  return newItems.map((item,index)=>bound.get(after[index]) || item);
-}
-function jumpFixture() {
-  const f = fixture(); const vm = f.vm('JumpJumpViewModel'); const frames = new Frames();
-  vm.setFrameLoop(frames); vm.startGame(); return { f,vm,frames };
 }
 function brickFixture() {
   const f = fixture(); const vm = f.vm('BrickBreakerViewModel', f.rng(8)); const frames = new Frames();
@@ -153,30 +138,6 @@ test('brick normal physics preserves remaining brick objects', () => {
   const { vm }=brickFixture(); const old=vm.bricks.slice(); vm.launchBall();
   for(let i=0;i<150;i++) { vm.dragPaddle(vm.ballX); vm.stepOnce(); }
   assert.ok(vm.bricks.every((brick,i)=>brick===old[i])); vm.dispose();
-});
-
-test('jump restart after a successful landing replaces all platform bindings', () => {
-  const { f,vm,frames }=jumpFixture(); vm.beginCharge(); f.clock.advance(1200); vm.endCharge(); frames.tick(1000);
-  assert.equal(vm.score,1); const old=vm.platforms.slice(); const before=jumpKeys(vm); vm.startGame();
-  const after=jumpKeys(vm); disjointKeys(before,after);
-  assert.deepEqual(retainedWithKeys(old,vm.platforms,before,after),vm.platforms);
-  assert.equal(vm.currentIndex,0); assert.equal(vm.playerX,vm.currentPlatform().centerX); vm.dispose();
-});
-
-test('jump import changes UI identities but preserves indices and in-flight geometry', () => {
-  const { f,vm,frames }=jumpFixture(); vm.beginCharge(); f.clock.advance(1200); vm.endCharge(); frames.tick(80);
-  const keys=jumpKeys(vm); const before=JSON.parse(vm.exportContinuation());
-  assert.equal(vm.importContinuation(JSON.stringify(before)),true);
-  disjointKeys(keys,jumpKeys(vm)); const after=JSON.parse(vm.exportContinuation());
-  assert.deepEqual(after,before);
-  frames.tick(1000); assert.equal(vm.score,1); vm.dispose();
-});
-
-test('jump normal landing retains existing platform objects for position updates', () => {
-  const { f,vm,frames }=jumpFixture(); const old=vm.platforms.slice(); const keys=jumpKeys(vm);
-  vm.beginCharge(); f.clock.advance(1200); vm.endCharge(); frames.tick(1000);
-  assert.equal(vm.score,1); assert.ok(vm.platforms.every((platform,i)=>platform===old[i]));
-  assert.deepEqual(jumpKeys(vm),keys); vm.dispose();
 });
 
 test('minesweeper repeated hidden events exclude settings and background time', () => {
@@ -317,47 +278,6 @@ for(const name of ['SnakeViewModel','TetrisViewModel','WhackMoleViewModel','Bric
     assert.equal(vm.confirmExit,false); vm.dispose();
   });
 }
-
-test('jump repeated continuation replaces rendering keys and preserves the complete game before landing', () => {
-  const {f,vm,frames}=jumpFixture();
-  for(let jump=0;jump<8;jump++) {
-    vm.beginCharge(); f.clock.advance(1200); vm.endCharge(); frames.tick(80);
-    const keys=jumpKeys(vm); const payload=vm.exportContinuation();
-    assert.equal(vm.importContinuation(payload),true); disjointKeys(keys,jumpKeys(vm));
-    assert.deepEqual(JSON.parse(vm.exportContinuation()),JSON.parse(payload));
-    frames.tick(1000); assert.equal(vm.score,jump+1);
-    assert.equal(new Set(vm.platforms.map(p=>p.id)).size,vm.platforms.length);
-    assert.equal(vm.playerX,vm.currentPlatform().centerX);
-    assert.equal(vm.playerX,vm.baseScreenX());
-  }
-  vm.dispose();
-});
-
-test('jump many self-imports remain valid and a fresh VM can still resume the stored game', () => {
-  const {vm}=jumpFixture(); const original=vm.platforms.map(p=>[p.centerX,p.width]);
-  for(let restore=0;restore<64;restore++) {
-    const keys=jumpKeys(vm); const payload=vm.exportContinuation();
-    assert.equal(vm.importContinuation(payload),true,`restore ${restore+1}`);
-    disjointKeys(keys,jumpKeys(vm));
-    assert.deepEqual(JSON.parse(vm.exportContinuation()),JSON.parse(payload));
-    assert.deepEqual(vm.platforms.map(p=>[p.centerX,p.width]),original);
-  }
-  const f=fixture(); const target=f.vm('JumpJumpViewModel'); const frames=new Frames();
-  target.setFrameLoop(frames); const sourcePayload=vm.exportContinuation();
-  assert.equal(target.importContinuation(sourcePayload),true);
-  const validation=f.load('entry/src/main/ets/common/GameSessionTransfer.ets').ContinuationValidation;
-  const stored=JSON.parse(target.exportContinuation());
-  assert.deepEqual(stored,JSON.parse(sourcePayload));
-  assert.equal(validation.integer(stored.platformId),true);
-  assert.ok(stored.platforms.every(p=>validation.integer(p.id,1)));
-  for(let jump=0;jump<8;jump++) {
-    target.beginCharge(); f.clock.advance(1200); target.endCharge(); frames.tick(1000);
-    assert.equal(target.score,jump+1);
-    assert.equal(new Set(target.platforms.map(p=>p.id)).size,target.platforms.length);
-  }
-  assert.equal(vm.importContinuation(target.exportContinuation()),true);
-  assert.equal(vm.score,8); vm.dispose(); target.dispose();
-});
 
 let failed=0;
 for(const entry of tests) {

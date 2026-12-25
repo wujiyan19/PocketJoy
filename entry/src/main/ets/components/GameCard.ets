@@ -23,6 +23,8 @@ const EMPTY_GAME: GameInfo = {
 @ComponentV2
 export struct GameCard {
   @Param game: GameInfo = EMPTY_GAME;
+  @Param isFavorite: boolean = false;
+  @Param onToggleFavorite: (() => void) | undefined = undefined;
   /** 点击跳转，由父组件持有导航逻辑（各 Tab 不感知 NavPathStack）。命名为 onTap 以避开基类 onClick 属性 */
   @Param onTap: () => void = () => {};
 
@@ -35,15 +37,32 @@ export struct GameCard {
 
   build() {
     Column() {
-      Column() {
-        Image(this.game.icon)
-          .width(42).height(42)
-          .objectFit(ImageFit.Contain)
-      }
-      .width(52).height(52)
-      .borderRadius(RadiusTokens.base)
-      .backgroundColor(SemanticColors.gameIconBackground)
-      .justifyContent(FlexAlign.Center)
+      Row() {
+        Column() {
+          Image(this.game.icon)
+            .width(42).height(42)
+            .objectFit(ImageFit.Contain)
+        }
+        .width(52).height(52)
+        .borderRadius(RadiusTokens.base)
+        .backgroundColor(SemanticColors.gameIconBackground)
+        .justifyContent(FlexAlign.Center)
+
+        if (this.onToggleFavorite !== undefined) {
+          Blank()
+          Button() {
+            SymbolGlyph($r('sys.symbol.star_fill'))
+              .fontSize(18)
+              .fontColor([this.isFavorite ? SemanticColors.warning : SemanticColors.textDisabled])
+          }
+          .id('fav-toggle-' + this.game.id)
+          .type(ButtonType.Circle)
+          .width(36).height(36)
+          .backgroundColor(this.isFavorite ? SemanticColors.selectionSurface : Color.Transparent)
+          .accessibilityText(this.isFavorite ? $r('app.string.favorite_remove_a11y') : $r('app.string.favorite_add_a11y'))
+          .onClick(() => { if (this.onToggleFavorite) { this.onToggleFavorite(); } })
+        }
+      }.width('100%').alignItems(VerticalAlign.Top)
 
       Text(this.game.name)
         .fontFamily(FontTokens.family)

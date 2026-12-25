@@ -6,7 +6,7 @@ const test = (name, run) => tests.push({ name, run });
 
 test('fresh puzzle sessions have no progress; active timed games are protected', () => {
   const f = fixture();
-  for (const name of ['Game2048', 'SlidePuzzle', 'Klotski', 'GuessNumber', 'MemoryCard', 'Minesweeper', 'Match3', 'JumpJump', 'BrickBreaker']) {
+  for (const name of ['Game2048', 'SlidePuzzle', 'Klotski', 'GuessNumber', 'MemoryCard', 'Minesweeper', 'Match3', 'BrickBreaker']) {
     const vm = f.vm(name + 'ViewModel', f.rng()); vm.startGame();
     assert.equal(vm.hasProgress(), false, name); vm.dispose();
   }
@@ -53,7 +53,7 @@ test('all collection and expansion games start without edited progress', () => {
     const vm = f.vm(collection ? 'CollectionViewModel' : 'ExpansionViewModel'); vm.init(game.id); vm.startGame();
     assert.equal(vm.hasProgress(), false, game.id); vm.dispose();
   }
-  const collection = f.vm('CollectionViewModel'); collection.init('tictactoe'); collection.startGame(); collection.tap(0);
+  const collection = f.vm('CollectionViewModel'); collection.init('lights'); collection.startGame(); collection.tap(0);
   assert.equal(collection.hasProgress(), true); collection.onAppHidden(); assert.equal(collection.hasProgress(), true);
   collection.startGame(); assert.equal(collection.hasProgress(), false);
   const expansion = f.vm('ExpansionViewModel'); expansion.init('melody', new Frames()); expansion.startGame(); expansion.tap(900);
@@ -74,7 +74,7 @@ test('sound preference persists, supports older settings, and resets without los
 async function audioFixture() {
   const f = fixture(), stopped = [], played = [], volumes = []; let loaded = () => {}, id = 0;
   const pool = {
-    on(event, callback) { assert.equal(event, 'loadComplete'); loaded = callback; },
+    on(event, callback) { if (event === 'loadComplete') loaded = callback; },
     async load() { loaded(++id); return id; },
     play(sound, parameters) { played.push({ sound, parameters }); return new Promise(resolve => { pool.finish = resolve; }); },
     async setVolume(stream, left, right) { volumes.push({ stream, left, right }); },

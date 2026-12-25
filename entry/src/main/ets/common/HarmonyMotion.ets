@@ -18,6 +18,19 @@ export class HarmonyMotion {
     return fallback;
   }
 
+  /** 将带 vp 单位的浮点资源由 px 换算回 vp，避免二次密度缩放。 */
+  static vp(context: UIContext, resource: Resource, fallback: number): number {
+    const host = context.getHostContext();
+    if (host) {
+      try {
+        return context.px2vp(host.resourceManager.getNumber(resource.id));
+      } catch (e) {
+        return fallback;
+      }
+    }
+    return fallback;
+  }
+
   /** 系统处理按下、释放和手势取消；卡片的形变比按钮更轻。 */
   static press(context: UIContext, card: boolean = false): ClickEffect {
     return {
@@ -40,7 +53,7 @@ export class HarmonyMotion {
   }
 
   static tabOffset(context: UIContext, selected: boolean): number {
-    return selected ? HarmonyMotion.value(context, $r('app.float.motion_tab_lift'), -1.5) : 0;
+    return selected ? HarmonyMotion.vp(context, $r('app.float.motion_tab_lift'), -1.5) : 0;
   }
 
   static scrim(context: UIContext): TransitionEffect {
@@ -61,7 +74,7 @@ export class HarmonyMotion {
   }
 
   static closeOffset(context: UIContext, closing: boolean): number {
-    return closing ? HarmonyMotion.value(context, $r('app.float.motion_dialog_exit_offset'), 8) : 0;
+    return closing ? HarmonyMotion.vp(context, $r('app.float.motion_dialog_exit_offset'), 8) : 0;
   }
 
   /** 浮层进入有重量感，退出更快；遮罩与卡片使用不同节奏。 */
@@ -72,7 +85,7 @@ export class HarmonyMotion {
       duration: HarmonyMotion.value(context, $r('app.float.motion_scrim_duration'), 180), curve: Curve.EaseOut
     }).combine(TransitionEffect.scale({ x: startScale, y: startScale })
       .combine(TransitionEffect.translate({
-        y: HarmonyMotion.value(context, $r('app.float.motion_dialog_enter_offset'), 16)
+        y: HarmonyMotion.vp(context, $r('app.float.motion_dialog_enter_offset'), 16)
       })).animation({
         curve: curves.springMotion(
           HarmonyMotion.value(context, $r('app.float.motion_dialog_response'), 0.38),
@@ -81,7 +94,7 @@ export class HarmonyMotion {
     const disappear: TransitionEffect = TransitionEffect.opacity(0)
       .combine(TransitionEffect.scale({ x: endScale, y: endScale }))
       .combine(TransitionEffect.translate({
-        y: HarmonyMotion.value(context, $r('app.float.motion_dialog_exit_offset'), 8)
+        y: HarmonyMotion.vp(context, $r('app.float.motion_dialog_exit_offset'), 8)
       })).animation({
         duration: HarmonyMotion.value(context, $r('app.float.motion_exit_duration'), 140), curve: Curve.EaseIn
       });
@@ -91,7 +104,7 @@ export class HarmonyMotion {
   static content(context: UIContext): TransitionEffect {
     return TransitionEffect.opacity(0)
       .combine(TransitionEffect.translate({
-        y: HarmonyMotion.value(context, $r('app.float.motion_content_offset'), 8)
+        y: HarmonyMotion.vp(context, $r('app.float.motion_content_offset'), 8)
       })).animation({
         duration: HarmonyMotion.value(context, $r('app.float.motion_content_duration'), 180), curve: Curve.EaseOut
       });

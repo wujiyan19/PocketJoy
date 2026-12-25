@@ -22,6 +22,8 @@ export class ExpansionChess {
   constructor(random: RandomSource) { this.random = random; }
   side(piece: number): number { return piece === 0 ? 0 : piece > 10 ? 2 : 1; }
   type(piece: number): number { return piece % 10; }
+  humanSide(s: ExpansionState): number { return s.variant === 1 ? 2 : 1; }
+  computerSide(s: ExpansionState): number { return 3 - this.humanSide(s); }
   start(s: ExpansionState): void {
     s.cols = s.id === 'xiangqi' ? 9 : 8; s.rows = s.id === 'xiangqi' ? 10 : 8; s.goal = 1;
     s.board = new Array<number>(s.cols * s.rows).fill(0); s.data = new Array<number>(10).fill(0); s.data[ChessDataIndex.Promotion] = 2;
@@ -86,7 +88,9 @@ export class ExpansionChess {
       }
     }
     s.board[from] = 0; s.board[to] = piece;
-    if (s.id === 'chess' && type === 6 && (to < 8 || to >= 56)) { s.board[to] = (side === 1 ? 0 : 10) + (side === 1 ? s.data[ChessDataIndex.Promotion] : 2); }
+    if (s.id === 'chess' && type === 6 && (to < 8 || to >= 56)) {
+      s.board[to] = (side === 1 ? 0 : 10) + (side === this.humanSide(s) ? s.data[ChessDataIndex.Promotion] : 2);
+    }
   }
   legal(s: ExpansionState, from: number, to: number): boolean {
     if (!this.raw(s, from, to, false) || this.type(s.board[to]) === 1) { return false; }
@@ -99,21 +103,39 @@ export class ExpansionChess {
     } return result;
   }
   private hash(s: ExpansionState): number {
-    let hash: number = s.cursor + 1; s.board.forEach((p: number) => { hash = (hash * 31 + p) % 1000003; });
-    s.data.slice(0, 7).forEach((v: number) => { hash = (hash * 31 + v) % 1000003; }); return hash;
+    let hash: number = s.cursor + 1;
+    for (let i: number = 0; i < s.board.length; i++) { hash = (hash * 131 + s.board[i]) % 2147483647; }
+    for (let i: number = 0; i < 6 && i < s.data.length; i++) { hash = (hash * 131 + s.data[i]) % 2147483647; }
+    if (s.id === 'chess' && s.data.length > ChessDataIndex.EnPassant) {
+      hash = (hash * 131 + s.data[ChessDataIndex.EnPassant]) % 2147483647;
+    }
+    return hash;
   }
   private finish(s: ExpansionState): void {
     const side: number = s.cursor + 1;
     if (this.moves(s, side).length === 0) {
-      if (s.id === 'chess' && !this.checked(s, side)) { s.data[ChessDataIndex.Draw] = 1; s.outcome = 1; } else { s.outcome = side === 2 ? 1 : 2; s.score = s.outcome === 1 ? Math.max(100, 2000 - s.moves * 5) : 0; } return;
+      if (s.id === 'chess' && !this.checked(s, side)) { s.data[ChessDataIndex.Draw] = 1; s.outcome = 1; }
+      else { s.outcome = side === this.computerSide(s) ? 1 : 2; s.score = s.outcome === 1 ? Math.max(100, 2000 - s.moves * 5) : 0; }
+      return;
     }
     const hash: number = this.hash(s); s.target.push(hash); if (s.target.length > 120) { s.target.shift(); }
     const material: number[] = s.board.filter((p: number) => p !== 0 && this.type(p) !== 1);
     const insufficient: boolean = s.id === 'chess' && (material.length === 0 || (material.length === 1 && [4, 5].includes(this.type(material[0]))));
-    if (s.target.filter((v: number) => v === hash).length >= 3 || (s.id === 'chess' && (s.data[ChessDataIndex.HalfMoves] >= 100 || insufficient))) { s.data[ChessDataIndex.Draw] = 1; s.outcome = 1; }
+    if (s.target.filter((v: number) => v === hash).length >= 3) {
+      if (s.id === 'xiangqi' && this.checked(s, side)) {
+        // 长将判负：正在将军的一方（3 - side）判负。
+        s.data[ChessDataIndex.Draw] = 0;
+        s.outcome = side === this.humanSide(s) ? 1 : 2;
+        s.score = s.outcome === 1 ? Math.max(100, 2000 - s.moves * 5) : 0;
+        return;
+      }
+      s.data[ChessDataIndex.Draw] = 1; s.outcome = 1;
+      return;
+    }
+    if (s.id === 'chess' && (s.data[ChessDataIndex.HalfMoves] >= 100 || insufficient)) { s.data[ChessDataIndex.Draw] = 1; s.outcome = 1; }
   }
   private move(s: ExpansionState, from: number, to: number): void { this.apply(s, from, to, true); s.selected = -1; s.moves++; s.cursor = 1 - s.cursor; this.finish(s); }
-  needsComputerTurn(s: ExpansionState): boolean { return s.outcome === 0 && s.cursor === 1; }
+  needsComputerTurn(s: ExpansionState): boolean { return s.outcome === 0 && (s.cursor + 1) === this.computerSide(s); }
   private values(s: ExpansionState): number[] {
     return s.id === 'chess' ? [0, 10000, 900, 500, 330, 320, 100] : [0, 10000, 120, 120, 350, 650, 350, 100];
   }
@@ -147,46 +169,50 @@ export class ExpansionChess {
     return result;
   }
   private evaluate(s: ExpansionState): number {
+    const aiSide: number = this.computerSide(s);
+    const oppSide: number = this.humanSide(s);
     const values: number[] = this.values(s); let result: number = 0;
     for (let i: number = 0; i < s.board.length; i++) {
       const piece: number = s.board[i]; if (piece === 0) { continue; }
       const side: number = this.side(piece); const type: number = this.type(piece);
-      const sign: number = side === 2 ? 1 : -1;
+      const sign: number = side === aiSide ? 1 : -1;
       result += sign * values[type];
       if (type !== 1) {
         result += sign * (s.cols / 2 - Math.abs(i % s.cols - (s.cols - 1) / 2)) * 2;
         if (this.attacked(s, i, 3 - side) && !this.attacked(s, i, side)) { result -= sign * values[type] * 0.2; }
       }
     }
-    if (this.checked(s, 2)) { result -= 150; }
-    if (this.checked(s, 1)) { result += 30; }
+    if (this.checked(s, aiSide)) { result -= 150; }
+    if (this.checked(s, oppSide)) { result += 30; }
     return result;
   }
   private hardMove(s: ExpansionState, ranked: ChessCandidate[]): BoardMove {
     // At most 12 candidate moves and 14 replies each; never recurse on the UI thread.
+    const aiSide: number = this.computerSide(s);
+    const oppSide: number = this.humanSide(s);
     const candidates: ChessCandidate[] = this.tacticalCandidates(ranked, 8, 4);
     const savedBoard: number[] = s.board.slice(); const savedData: number[] = s.data.slice(); const savedCursor: number = s.cursor;
     let best: BoardMove = candidates[0].move; let bestScore: number = -1000000000;
     for (let i: number = 0; i < candidates.length; i++) {
       const candidate: ChessCandidate = candidates[i];
       s.board = savedBoard.slice(); s.data = savedData.slice();
-      this.apply(s, candidate.move.from, candidate.move.to, true); s.cursor = 0;
-      const replies: BoardMove[] = this.moves(s, 1);
+      this.apply(s, candidate.move.from, candidate.move.to, true); s.cursor = oppSide - 1;
+      const replies: BoardMove[] = this.moves(s, oppSide);
       let worst: number = this.evaluate(s);
-      if (replies.length === 0) { worst = this.checked(s, 1) || s.id === 'xiangqi' ? 100000000 : 0; }
+      if (replies.length === 0) { worst = this.checked(s, oppSide) || s.id === 'xiangqi' ? 100000000 : 0; }
       else {
         const replyBoard: number[] = s.board.slice(); const replyData: number[] = s.data.slice();
-        const responses: ChessCandidate[] = this.tacticalCandidates(this.ranked(s, replies, 1), 10, 4);
+        const responses: ChessCandidate[] = this.tacticalCandidates(this.ranked(s, replies, oppSide), 10, 4);
         worst = 1000000000;
         let mateChecks: number = 0;
         for (let j: number = 0; j < responses.length; j++) {
           s.board = replyBoard.slice(); s.data = replyData.slice();
           const reply: BoardMove = responses[j].move;
-          this.apply(s, reply.from, reply.to, true); s.cursor = 1;
+          this.apply(s, reply.from, reply.to, true); s.cursor = aiSide - 1;
           let score: number = this.evaluate(s);
           if (responses[j].check && mateChecks < 4) {
             mateChecks++;
-            if (this.moves(s, 2).length === 0) { score = -100000000; }
+            if (this.moves(s, aiSide).length === 0) { score = -100000000; }
           }
           worst = Math.min(worst, score);
         }
@@ -197,11 +223,12 @@ export class ExpansionChess {
     s.board = savedBoard; s.data = savedData; s.cursor = savedCursor;
     return best;
   }
-  computerTurn(s: ExpansionState): void {
-    if (!this.needsComputerTurn(s)) { return; }
-    const legal: BoardMove[] = this.moves(s, 2);
-    if (legal.length === 0) { this.finish(s); return; }
-    const ranked: ChessCandidate[] = this.ranked(s, legal, 2);
+  findComputerMove(s: ExpansionState): number[] {
+    if (!this.needsComputerTurn(s)) { return []; }
+    const aiSide: number = this.computerSide(s);
+    const legal: BoardMove[] = this.moves(s, aiSide);
+    if (legal.length === 0) { return []; }
+    const ranked: ChessCandidate[] = this.ranked(s, legal, aiSide);
     let best: BoardMove = ranked[0].move;
     if (s.level === 0) {
       const safe: ChessCandidate[] = ranked.filter((candidate: ChessCandidate) => candidate.safe);
@@ -215,20 +242,32 @@ export class ExpansionChess {
         if (score > bestScore) { bestScore = score; best = candidate.move; }
       });
     }
-    this.move(s, best.from, best.to);
+    return [best.from, best.to];
+  }
+  applyComputedMove(s: ExpansionState, from: number, to: number): boolean {
+    if (!this.needsComputerTurn(s) || !this.legal(s, from, to)) { return false; }
+    this.move(s, from, to);
+    return true;
+  }
+  computerTurn(s: ExpansionState): void {
+    if (!this.needsComputerTurn(s)) { return; }
+    const chosen: number[] = this.findComputerMove(s);
+    if (chosen.length === 0) { this.finish(s); return; }
+    this.move(s, chosen[0], chosen[1]);
   }
   tap(s: ExpansionState, at: number, automatic: boolean = true): void {
-    if (!V.integer(at, 0, s.board.length - 1) || s.outcome !== 0 || s.cursor !== 0) { return; }
-    if (this.side(s.board[at]) === 1) { s.selected = s.selected === at ? -1 : at; return; }
+    const human: number = this.humanSide(s);
+    if (!V.integer(at, 0, s.board.length - 1) || s.outcome !== 0 || (s.cursor + 1) !== human) { return; }
+    if (this.side(s.board[at]) === human) { s.selected = s.selected === at ? -1 : at; return; }
     if (s.selected >= 0 && this.legal(s, s.selected, at)) { this.move(s, s.selected, at); if (automatic && this.needsComputerTurn(s)) { this.computerTurn(s); } }
   }
   choose(s: ExpansionState, index: number): void { if (s.id === 'chess' && index < 4) { s.data[ChessDataIndex.Promotion] = [2, 3, 4, 5][index]; } }
   valid(s: ExpansionState): boolean {
-    if (!CHESS_IDS.includes(s.id) || s.cols !== (s.id === 'xiangqi' ? 9 : 8) || s.rows !== (s.id === 'xiangqi' ? 10 : 8) || s.goal !== 1 || s.phase !== 0 || s.piles.length !== 0 || s.pieces.length !== 0 || s.tray.length !== 0 ||
+    if (!CHESS_IDS.includes(s.id) || !V.integer(s.variant ?? 0, 0, 1) || s.cols !== (s.id === 'xiangqi' ? 9 : 8) || s.rows !== (s.id === 'xiangqi' ? 10 : 8) || s.goal !== 1 || s.phase !== 0 || s.piles.length !== 0 || s.pieces.length !== 0 || s.tray.length !== 0 ||
       !V.numbers(s.board, s.cols * s.rows, 0, 17) || s.board.some((p: number) => p !== 0 && (p % 10 < 1 || p % 10 > (s.id === 'xiangqi' ? 7 : 6))) ||
       s.board.filter((p: number) => p === 1).length !== 1 || s.board.filter((p: number) => p === 11).length !== 1 || s.cursor > 1 || s.selected >= s.board.length ||
       !V.numbers(s.data, 10, 0, 100000) || s.data.slice(0, 6).some((v: number) => v > 1) || s.data[ChessDataIndex.EnPassant] > 64 || s.data[ChessDataIndex.Draw] > 1 || !V.integer(s.data[ChessDataIndex.Promotion], 2, 5) ||
-      s.target.length > 120 || !V.numbers(s.target, s.target.length, 0, 1000002)) { return false; }
+      s.target.length > 120 || !V.numbers(s.target, s.target.length, 0, 2147483646)) { return false; }
     return !this.checked(s, 3 - (s.cursor + 1));
   }
 }

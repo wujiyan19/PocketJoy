@@ -76,20 +76,20 @@ test('winning fruit and hit bomb disappear even though their terminal frame loop
 
 test('missed fruit removes its child; restarting creates a fresh child for reused IDs', () => {
   const vm = restore(fruitGame()), original = vm.worldPieces[0];
-  for (let i = 0; i < 22; i++) vm.advance(96);
+  for (let i = 0; i < 28; i++) vm.advance(96);
   assert.equal(vm.worldPieces.length, 0); assert.equal(vm.state.errors, 1);
   vm.startGame(); assert.equal(vm.worldPieces.length, 0); assert.equal(vm.state.errors, 0);
   vm.activate(); vm.advance(32); assert.equal(vm.worldPieces.length, 1);
   assert.equal(vm.worldPieces[0].id, original.id); assert.notStrictEqual(vm.worldPieces[0], original);
 });
 
-test('world rendering observes snapshots while keeping keys independent of frame positions', () => {
+test('world rendering observes snapshots via batched Canvas while keeping keys independent of frame positions', () => {
   const wrapper = fs.readFileSync('entry/src/main/ets/viewmodel/ExpansionRenderPiece.ets', 'utf8');
   const board = fs.readFileSync('entry/src/main/ets/pages/collection/ExpansionWorldBoard.ets', 'utf8');
   assert(wrapper.includes('@ObservedV2')); assert(wrapper.includes('@Trace piece: ExpansionPiece'));
-  assert(board.includes('ForEach(this.vm.worldPieces'));
-  assert(board.includes('ExpansionArt.piece(this.gameId, rendered.piece)'));
-  assert(board.includes('(rendered: ExpansionRenderPiece) => rendered.id.toString()'));
+  assert(board.includes('Canvas(this.canvasContext)'));
+  assert(board.includes('CanvasSpriteCache'));
+  assert(board.includes('ExpansionArt.piece(this.gameId,'));
   assert(!board.includes('ForEach(this.vm.state.pieces'));
 });
 test('fruit mistake text agrees with the five-miss rule in every locale', () => {

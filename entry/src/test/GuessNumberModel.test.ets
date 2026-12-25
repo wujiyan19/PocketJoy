@@ -57,7 +57,7 @@ export default function guessNumberModelTest() {
     it('score_rewards_higher_difficulty_and_fewer_tries', 0, () => {
       expect(rules.score(GameDifficulty.HARD, 1) > rules.score(GameDifficulty.NORMAL, 1)).assertTrue();
       expect(rules.score(GameDifficulty.NORMAL, 1) > rules.score(GameDifficulty.NORMAL, 5)).assertTrue();
-      expect(rules.score(GameDifficulty.NORMAL, 100) >= 1).assertTrue(); // 下限 1
+      expect(rules.score(GameDifficulty.NORMAL, 100)).assertEqual(1); // 下限 1
     });
   });
 }

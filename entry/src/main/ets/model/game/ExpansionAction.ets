@@ -3,7 +3,7 @@ import { ExpansionState, ExpansionPiece } from './ExpansionState';
 import { RandomSource } from './RandomSource';
 import { ContinuationValidation as V } from '../../common/GameSessionTransfer';
 
-export const ACTION_IDS: string[] = ['platformer', 'grapple', 'flappy', 'fruitslice', 'rollingball', 'shooter', 'tanks', 'fortress', 'survival', 'backpack'];
+export const ACTION_IDS: string[] = ['platformer', 'grapple', 'flappy', 'fruitslice', 'rollingball', 'shooter', 'tanks', 'survival'];
 export function grappleAnchor(s: ExpansionState): ExpansionPiece | undefined {
   const player: ExpansionPiece = s.pieces[0];
   return s.pieces.find((p: ExpansionPiece) => p.kind === ExpansionPieceKind.Anchor && p.x >= player.x - 20 &&
@@ -16,10 +16,9 @@ export class ExpansionAction {
   private piece(s: ExpansionState, kind: number, x: number, y: number, r: number = 16): ExpansionPiece {
     const p: ExpansionPiece = new ExpansionPiece(); p.id = s.serial++; p.kind = kind; p.x = x; p.y = y; p.r = r; s.pieces.push(p); return p;
   }
-  realtime(id: string): boolean { return ACTION_IDS.includes(id) && id !== 'backpack'; }
+  realtime(id: string): boolean { return ACTION_IDS.includes(id); }
   start(s: ExpansionState): void {
     s.cols = 6; s.rows = 6; s.data = [3, 0];
-    if (s.id === 'backpack') { s.cols = 4; s.rows = 4; s.board = new Array<number>(16).fill(0); s.tray = [1, 2, 3, 4]; s.selected = 0; s.data = [12, 100]; s.goal = 5; return; }
     const player: ExpansionPiece = this.piece(s, s.id === 'rollingball' ? ExpansionPieceKind.Ball : ExpansionPieceKind.Actor, 180, 400); player.color = 1;
     if (s.id === 'platformer' || s.id === 'grapple') {
       s.variant = 1;
@@ -51,7 +50,6 @@ export class ExpansionAction {
       }
     } else {
       s.goal = s.id === 'survival' ? 24 + s.level * 8 : 18 + s.level * 6;
-      if (s.id === 'fortress') { s.data = [100, 0]; }
       if (s.id === 'survival') { s.variant = 1; s.board = [0, 0]; }
       if (s.id === 'tanks') {
         s.variant = 1;
@@ -73,7 +71,6 @@ export class ExpansionAction {
     if (!anchor) { return; } s.selected = anchor.id; player.age = Math.hypot(player.x - anchor.x, player.y - anchor.y);
   }
   tap(s: ExpansionState, index: number): void {
-    if (s.id === 'backpack') { this.pack(s, index); return; }
     if (s.phase === 0) { return; }
     const p: ExpansionPiece | undefined = s.pieces[0];
     if (s.id === 'survival' && s.variant === 1 && index < 3 && s.data[1] >= 20) {
@@ -90,25 +87,6 @@ export class ExpansionAction {
         s.selected = -1; p.vx = Math.max(160, p.vx); p.vy = Math.min(-260, p.vy); s.moves++;
       }
     } else if (s.id === 'flappy' && index === 0 && p) { p.vy = -220; s.moves++; }
-    else if (s.id === 'fortress' && index === 0 && s.data[1] >= 20) { s.data[1] -= 20; s.next = Math.min(5, s.next + 1); }
-  }
-  choose(s: ExpansionState, index: number): void { if (s.id === 'backpack' && index < 4) { s.selected = index; } }
-  private pack(s: ExpansionState, at: number): void {
-    if (at === 100) {
-      const attack: number = 6 + s.board.filter((v: number) => v === 1).length * 4;
-      const guard: number = s.board.filter((v: number) => v === 2).length * 2;
-      const healing: number = s.board.filter((v: number) => v === 3).length * 7;
-      const speed: number = 1 + s.board.filter((v: number) => v === 4).length * 0.15;
-      const enemyHealth: number = 55 + s.cursor * 35; const rounds: number = Math.ceil(enemyHealth / (attack * speed));
-      s.data[1] = Math.min(100, s.data[1] + healing) - rounds * Math.max(1, 9 + s.cursor * 3 - guard);
-      s.moves++; if (s.data[1] <= 0) { s.data[1] = 0; s.outcome = 2; } else { s.cursor++; s.score += 200; s.data[0] += 6; if (s.cursor === s.goal) { s.outcome = 1; } } return;
-    }
-    if (at >= 16 || s.selected < 0 || s.selected > 3) { return; }
-    const item: number = s.selected + 1; const widths: number[] = [2, 1, 2, 1]; const heights: number[] = [1, 2, 2, 1]; const cost: number[] = [3, 3, 4, 2];
-    const x: number = at % 4; const y: number = Math.floor(at / 4); if (x + widths[s.selected] > 4 || y + heights[s.selected] > 4 || s.data[0] < cost[s.selected]) { return; }
-    const cells: number[] = [];
-    for (let row: number = 0; row < heights[s.selected]; row++) { for (let col: number = 0; col < widths[s.selected]; col++) { cells.push((y + row) * 4 + x + col); } }
-    if (cells.some((i: number) => s.board[i] !== 0)) { return; } cells.forEach((i: number) => { s.board[i] = item; }); s.data[0] -= cost[s.selected]; s.moves++;
   }
   private slice(s: ExpansionState, x: number, y: number): void {
     if (s.target.length === 0) { s.target = [Math.round(x), Math.round(y)]; return; }
@@ -119,9 +97,13 @@ export class ExpansionAction {
     s.pieces.forEach((p: ExpansionPiece) => {
       const t: number = Math.max(0, Math.min(1, ((p.x - fromX) * dx + (p.y - fromY) * dy) / length));
       if (p.alive && Math.hypot(p.x - fromX - t * dx, p.y - fromY - t * dy) < p.r + 5) {
-        p.alive = false; if (p.kind === ExpansionPieceKind.Hazard) { s.outcome = 2; } else { s.moves++; s.score += 50; if (s.moves >= s.goal && s.outcome !== 2) { s.outcome = 1; } }
+        p.alive = false; if (p.kind === ExpansionPieceKind.Hazard) { s.outcome = 2; } else { s.moves++; s.score += 50; }
       }
     });
+    if (s.outcome === 0 && s.moves >= s.goal) {
+      s.outcome = 1;
+      s.score += Math.max(100, 500 - s.errors * 80) + Math.max(0, Math.floor((60 - s.time) * 10));
+    }
     // Remove cuts before rendering/exporting, including the winning fruit or bomb:
     // terminal games stop the frame loop and cannot wait for the next physics step.
     s.pieces = s.pieces.filter((p: ExpansionPiece) => p.alive);
@@ -132,9 +114,7 @@ export class ExpansionAction {
     if (s.id === 'fruitslice') { this.slice(s, x, y); return; }
     const p: ExpansionPiece = s.pieces[0];
     if (s.id === 'rollingball') { p.vx = Math.max(-150, Math.min(150, (x - p.x) * 1.6)); p.vy = Math.max(-150, Math.min(150, (y - p.y) * 1.6)); }
-    else if (s.id === 'fortress') {
-      if (s.cooldown > 0) { return; } const angle: number = Math.atan2(y - p.y, x - p.x); this.shoot(s, p.x, p.y, Math.cos(angle) * 300, Math.sin(angle) * 300); s.cooldown = 0.3;
-    } else if (['shooter', 'tanks', 'survival'].includes(s.id)) {
+    else if (['shooter', 'tanks', 'survival'].includes(s.id)) {
       const nx: number = Math.max(18, Math.min(342, x)); const ny: number = Math.max(s.id === 'shooter' ? 260 : 18, Math.min(442, y));
       if (s.id === 'tanks' && s.pieces.some((wall: ExpansionPiece) => wall.kind === ExpansionPieceKind.Wall && nx + p.r > wall.x && nx - p.r < wall.x + wall.w && ny + p.r > wall.y && ny - p.r < wall.y + wall.h)) { return; }
       p.x = nx; p.y = ny;
@@ -175,7 +155,7 @@ export class ExpansionAction {
   private fruits(s: ExpansionState, dt: number): void {
     s.cooldown -= dt;
     if (s.cooldown <= 0) {
-      const p: ExpansionPiece = this.piece(s, this.pick(7) === 0 ? ExpansionPieceKind.Hazard : ExpansionPieceKind.Fruit, 35 + this.pick(290), 440, 20); p.color = 1 + this.pick(6); p.vx = 40 - this.pick(80); p.vy = -340 - this.pick(70); s.cooldown = Math.max(0.35, 0.8 - s.level * 0.15);
+      const p: ExpansionPiece = this.piece(s, this.pick(7) === 0 ? ExpansionPieceKind.Hazard : ExpansionPieceKind.Fruit, 35 + this.pick(290), 440, 20); p.color = 1 + this.pick(6); p.vx = 40 - this.pick(80); p.vy = -510 - this.pick(90); s.cooldown = Math.max(0.35, 0.8 - s.level * 0.15);
     }
     s.pieces.forEach((p: ExpansionPiece) => { p.vy += 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > 490 || p.x < -40 || p.x > 400) { p.alive = false; if (p.kind === ExpansionPieceKind.Fruit) { s.errors++; } } });
     if (s.errors >= 5 || s.time >= 60) { s.outcome = 2; }
@@ -201,7 +181,7 @@ export class ExpansionAction {
       }
       enemy.w = s.id === 'survival' ? (enemy.color === 4 ? 4 : 2) : 1 + Math.floor(s.level / 2); enemy.age = 1.5; s.cursor++;
     }
-    if (s.id !== 'fortress' && player.age <= 0) {
+    if (player.age <= 0) {
       const enemies: ExpansionPiece[] = s.pieces.filter((q: ExpansionPiece) => q.kind === ExpansionPieceKind.Enemy && q.alive);
       if (s.id === 'shooter') { this.shoot(s, player.x, player.y - 20, 0, -330); }
       else if (enemies.length > 0) {
@@ -227,7 +207,8 @@ export class ExpansionAction {
       else { q.y += (32 + s.level * 7) * dt; }
       q.age = Math.max(0, q.age - dt);
       if (s.id === 'tanks' && q.age <= 0) { const angle: number = Math.atan2(player.y - q.y, player.x - q.x); this.shoot(s, q.x, q.y, Math.cos(angle) * 120, Math.sin(angle) * 120, 1); q.age = 2.5; }
-      if (q.y >= 430 || Math.hypot(player.x - q.x, player.y - q.y) < 28) { q.alive = false; s.data[0] -= s.id === 'fortress' ? 15 : 1; s.moves++; }
+      const escaped: boolean = s.id === 'shooter' && q.y >= 430;
+      if (escaped || Math.hypot(player.x - q.x, player.y - q.y) < 28) { q.alive = false; s.data[0] -= 1; }
     });
     s.pieces.filter((q: ExpansionPiece) => q.kind === ExpansionPieceKind.Projectile && q.alive).forEach((b: ExpansionPiece) => {
       b.x += b.vx * dt; b.y += b.vy * dt;
@@ -237,13 +218,22 @@ export class ExpansionAction {
         const hit: ExpansionPiece | undefined = enemies.find((q: ExpansionPiece) => q.alive && Math.hypot(b.x - q.x, b.y - q.y) < q.r + b.r);
         if (hit) {
           b.alive = false;
-          const splash: ExpansionPiece[] = s.id === 'fortress' ? enemies.filter((q: ExpansionPiece) => q.alive && Math.hypot(q.x - hit.x, q.y - hit.y) < 45) : [hit];
-          splash.forEach((q: ExpansionPiece) => { q.w -= s.next; if (q.w <= 0) { q.alive = false; s.moves++; s.score += 100; s.data[1] += 5; } });
+          hit.w -= s.next;
+          if (hit.w <= 0) { hit.alive = false; s.moves++; s.score += 100; s.data[1] += 5; }
         }
       }
       if (b.x < -10 || b.x > 370 || b.y < -10 || b.y > 470) { b.alive = false; }
     });
-    if (s.data[0] <= 0) { s.data[0] = 0; s.outcome = 2; } else if (s.cursor === s.goal && s.moves === s.goal) { s.outcome = 1; }
+    const hasAliveEnemy: boolean = s.pieces.some((q: ExpansionPiece) => q.kind === ExpansionPieceKind.Enemy && q.alive);
+    if (s.data[0] <= 0) { s.data[0] = 0; s.outcome = 2; }
+    else if (s.cursor === s.goal && !hasAliveEnemy) {
+      if (s.moves > 0) {
+        s.outcome = 1;
+        s.score += s.data[0] * 250 + s.level * 200;
+      } else {
+        s.outcome = 2;
+      }
+    }
   }
   step(s: ExpansionState, dt: number): void {
     s.time += dt;
@@ -252,14 +242,13 @@ export class ExpansionAction {
     s.pieces = s.pieces.filter((p: ExpansionPiece) => p.alive); s.cooldown = Math.max(0, s.cooldown); s.errors = Math.min(5, s.errors);
   }
   valid(s: ExpansionState): boolean {
-    if (!ACTION_IDS.includes(s.id) || s.cols !== (s.id === 'backpack' ? 4 : 6) || s.rows !== (s.id === 'backpack' ? 4 : 6) || s.piles.length !== 0 || s.pieces.length > 60 || !V.numbers(s.data, 2, 0, 100000)) { return false; }
-    if (s.id === 'backpack') { return s.phase === 0 && s.goal === 5 && V.numbers(s.board, 16, 0, 4) && s.pieces.length === 0 && V.numbers(s.tray, 4, 1, 4) && s.selected >= 0 && s.selected < 4 && s.cursor <= 5 && s.data[1] <= 100 && s.target.length === 0; }
+    if (!ACTION_IDS.includes(s.id) || s.cols !== 6 || s.rows !== 6 || s.piles.length !== 0 || s.pieces.length > 60 || !V.numbers(s.data, 2, 0, 100000)) { return false; }
     if ((s.id === 'survival' && s.variant === 1 ? !V.numbers(s.board, 2, 0, 3) || s.next !== 1 + s.board[0] : s.board.length !== 0) || s.tray.length !== 0 || s.pieces.some((p: ExpansionPiece) => !p.alive || p.id >= s.serial || p.kind < 24 || p.kind > 34 || p.x < -80 || p.x > 2400 || p.y < -600 || p.y > 510 || p.r < 0 || p.r > 30)) { return false; }
     if (s.id === 'fruitslice') { return s.goal === 20 + s.level * 10 && s.errors <= 5 && (s.target.length === 0 || V.numbers(s.target, 2, 0, 460)) && s.pieces.every((p: ExpansionPiece) => p.kind === ExpansionPieceKind.Fruit || p.kind === ExpansionPieceKind.Hazard); }
     if (s.pieces.length === 0 || s.pieces[0].kind !== (s.id === 'rollingball' ? 32 : 24) || (s.id === 'rollingball' && s.variant === 1 ? !V.numbers(s.target, 14, 0, 460) : s.target.length !== 0)) { return false; }
     if (s.id === 'platformer' || s.id === 'grapple') { return s.goal === (s.id === 'platformer' ? 900 + s.level * 240 : 900 + s.level * 180) && s.pieces.filter((p: ExpansionPiece) => p.kind === ExpansionPieceKind.Goal).length === 1; }
     if (s.id === 'flappy') { return s.goal === 8 + s.level * 4 && s.cursor <= s.goal && s.pieces.slice(1).every((p: ExpansionPiece) => p.kind === ExpansionPieceKind.FlightGate && p.w === 52 && p.h === 160 - s.level * 12 && p.age <= 1); }
     if (s.id === 'rollingball') { return s.goal === 1 && s.pieces.length === 6 + s.level; }
-    return s.goal === (s.id === 'survival' ? 24 + s.level * 8 : 18 + s.level * 6) && s.cursor <= s.goal && s.moves <= s.goal && s.data[0] <= (s.id === 'fortress' ? 100 : 3) && s.pieces.slice(1).every((p: ExpansionPiece) => p.kind === ExpansionPieceKind.Enemy || p.kind === ExpansionPieceKind.Projectile || s.id === 'tanks' && p.kind === ExpansionPieceKind.Wall);
+    return s.goal === (s.id === 'survival' ? 24 + s.level * 8 : 18 + s.level * 6) && s.cursor <= s.goal && s.moves <= s.goal && s.data[0] <= 3 && s.pieces.slice(1).every((p: ExpansionPiece) => p.kind === ExpansionPieceKind.Enemy || p.kind === ExpansionPieceKind.Projectile || s.id === 'tanks' && p.kind === ExpansionPieceKind.Wall);
   }
 }

@@ -46,37 +46,6 @@ for (const id of COLLECTION_IDS.filter(id => f.data().getGameById(id) !== undefi
   }
 }
 
-test('three-in-a-row: occupied squares, both winners, draw and terminal input lock', () => {
-  const m = create('tictactoe'); m.tap(0); const played = before(m); m.tap(0); assert.equal(before(m), played);
-  for (const i of [3, 1, 4, 2]) m.tap(i); assert.equal(m.state.outcome, 1);
-  const finished = before(m); m.tap(8); assert.equal(before(m), finished);
-  m.start('tictactoe', 1); for (const i of [0,3,1,4,8,5]) m.tap(i); assert.equal(m.state.outcome, 2);
-  m.start('tictactoe', 1); for (const i of [0,1,2,4,3,5,7,6,8]) m.tap(i); assert.equal(m.state.outcome, 3);
-});
-test('five-in-a-row: horizontal, vertical, both diagonals and no row wrapping', () => {
-  for (const line of [[0,1,2,3,4],[0,9,18,27,36],[0,10,20,30,40],[8,16,24,32,40]]) {
-    const m = create('gomoku'); for (let i=0;i<5;i++) { m.tap(line[i]); if (i<4) m.tap(72+i*2); } assert.equal(m.state.outcome,1);
-  }
-  const m = create('gomoku'); for (const i of [7,60,8,62,9,64,10,66,11]) m.tap(i); assert.equal(m.state.outcome,0);
-});
-test('falling four: gravity, full column rejection and vertical win', () => {
-  const m=create('fourline'); for (const i of [0,1,0,1,0,1,0]) m.tap(i); assert.equal(m.state.outcome,1);
-  assert.equal(m.state.board[35],1); assert.equal(m.state.board[14],1);
-  m.start('fourline',1); for(let i=0;i<6;i++)m.tap(0); const full=before(m);m.tap(0);assert.equal(before(m),full);
-});
-test('disc reversal: legal capture, forced pass and two-player terminal scoring', () => {
-  const m=create('reversi'); assert.equal(m.flips(0,1).length,0); const s=before(m);m.tap(0);assert.equal(before(m),s);
-  let turns=0;while(!m.state.outcome){ const legal=m.state.board.findIndex((v,i)=>m.flips(i,m.state.player).length);assert(legal>=0);m.tap(legal);assert(++turns<=32); }
-  const a=m.state.board.filter(v=>v===1).length,b=m.state.board.filter(v=>v===2).length;
-  assert.equal(m.state.outcome,a===b?3:a>b?1:2);
-  // A legal capture with no reply hands the move back to the same player.
-  const pass=create('reversi');pass.state.board.fill(1);pass.state.board[0]=0;pass.state.board[1]=2;pass.state.board[30]=0;pass.state.board[31]=2;
-  pass.tap(0);assert.equal(pass.state.player,1);assert.equal(pass.state.outcome,0);pass.tap(30);assert.equal(pass.state.outcome,1);
-});
-test('take stones: reject overdraw and last stone determines winner', () => {
-  const m=create('nim');m.state.board=[2];const s=before(m);m.choose(2);assert.equal(before(m),s);m.choose(1);assert.equal(m.state.outcome,1);
-});
-
 // Solve the binary linear system independently to verify every generated lights puzzle.
 function solveLights(m) {
   const n=m.state.board.length, c=m.state.cols;
@@ -130,7 +99,7 @@ test('nonogram accepts a different board with identical run clues',()=>{
  const m=create('nonogram',0);m.state.target=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
  m.state.board=[0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,0];m.action();assert.equal(m.state.outcome,1);
 });
-for(const id of ['arithmetic','compare','sequence','binary','targetsum','missing'])test(`${id}: 30 questions score correctly, wrong answers earn zero, terminal lock`,()=>{
+for(const id of ['arithmetic','compare','sequence','binary','targetsum'])test(`${id}: 30 questions score correctly, wrong answers earn zero, terminal lock`,()=>{
  for(const level of [0,1,2]){const m=create(id,level);
   for(let q=0;q<10;q++){const a=m.state.answer;assert(m.state.choices.includes(a));assert.equal(new Set(m.state.choices).size,m.state.choices.length);
    const nums=m.state.prompt.match(/\d+/g)?.map(Number)||[];
@@ -139,10 +108,9 @@ for(const id of ['arithmetic','compare','sequence','binary','targetsum','missing
    if(id==='sequence'){const t=m.state.target;assert.equal(a,t[2]-t[1]===t[1]-t[0]?t[3]+t[1]-t[0]:t[3]*2);}
    if(id==='binary')assert.equal(a,parseInt(m.state.prompt.split('₂')[0],2));
    if(id==='targetsum')assert.equal(a,nums[2]-nums[0]-nums[1]);
-   if(id==='missing'){const snapshot=before(m);m.choose(0);assert.equal(before(m),snapshot);m.action();assert(!m.state.board.includes(a));}
    m.choose(m.state.choices.indexOf(a));}
   assert.equal(m.state.outcome,1);assert.equal(m.state.score,1000*(level+1));const done=before(m);m.choose(0);assert.equal(before(m),done);
-  m.start(id,level);for(let q=0;q<10;q++){if(id==='missing')m.action();m.choose(m.state.choices.findIndex(v=>v!==m.state.answer));}assert.equal(m.state.score,0);
+  m.start(id,level);for(let q=0;q<10;q++){m.choose(m.state.choices.findIndex(v=>v!==m.state.answer));}assert.equal(m.state.score,0);
  }
 });
 test('number search and sequence recall enforce order and errors',()=>{
@@ -167,13 +135,12 @@ test('score/round persistence: result is counted once, replay and restoration ne
  vm.startGame();assert.equal(data.getGameById('schulte').playTimeMs,0);assert.equal(vm.state.outcome,0);
 });
 test('continuation rejects malformed choices and selected pieces without mutation',()=>{
- for(const id of ['flood','nim','hanoi','nonogram','peg','memorysequence','missing']){
+ for(const id of ['flood','hanoi','nonogram','peg','memorysequence']){
   const vm=f.vm('CollectionViewModel');vm.init(id);vm.startGame();const snapshot=vm.exportContinuation();const bad=JSON.parse(snapshot);
-  if(['flood','nim','hanoi'].includes(id))bad.state.choices[0]=999;
+  if(['flood','hanoi'].includes(id))bad.state.choices[0]=999;
   if(id==='nonogram')bad.state.target[0]=2;
   if(id==='peg')bad.state.selected=100;
   if(id==='memorysequence')bad.state.board[0]=9;
-  if(id==='missing')bad.state.choices[0]=999;
   assert.equal(vm.importContinuation(JSON.stringify(bad)),false);assert.equal(vm.exportContinuation(),snapshot);
  }
 });

@@ -13,6 +13,8 @@ import { GameStatus } from '../../common/GameConstants';
 import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
+import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { range } from '../../common/Range';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
@@ -33,7 +35,7 @@ export struct Match3Page {
   private colIdx: number[] = range(COLS);
   @Local a11yGemFormat: string = '';
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit')
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
@@ -43,7 +45,18 @@ export struct Match3Page {
       this.a11yGemFormat = resolveString($r('app.string.a11y_match3_gem_format'), context);
     }
     GameLifecycleBus.attach(this.viewModel);
-    if (!GameSessionTransfer.restore(this.viewModel)) { this.viewModel.startGame(); }
+    const daily: DailyChallengeSpec | null = dailyChallengeSession.take('match3');
+    if (daily !== null) {
+      this.viewModel.startDailyChallenge(daily);
+    } else {
+      const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+      if (continued || this.viewModel.offerSavedGame()) {
+        if (widgetLaunch.takeResume('match3')) { this.viewModel.continueSavedGame(); }
+      } else {
+        widgetLaunch.takeResume('match3');
+        this.viewModel.startGame();
+      }
+    }
     this.playTimeStateChanged();
   }
 
@@ -110,7 +123,16 @@ export struct Match3Page {
         .linearGradient({ angle: 180, colors: [[SemanticColors.gradientScreen[0], 0], [SemanticColors.gradientScreen[1], 0.5], [SemanticColors.gradientScreen[2], 1]] })
 
       Column() {
-
+        if (this.viewModel.dailyChallengeDate.length > 0) {
+          Text(this.viewModel.dailyChallengeCompleted
+            ? $r('app.string.daily_challenge_pill_done', this.viewModel.dailyChallengeDate)
+            : $r('app.string.daily_challenge_pill_score', this.viewModel.dailyChallengeDate, this.viewModel.dailyTargetScore))
+            .fontSize(FontTokens.sizeCaption).fontWeight(FontWeight.Medium)
+            .fontColor(this.viewModel.dailyChallengeCompleted ? SemanticColors.successText : SemanticColors.primary)
+            .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+            .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.full)
+            .margin({ top: SpacingTokens.xs }).id('match3-daily-pill')
+        }
 
         // 指标区：得分 / 最高分 / 剩余步数
         Row() {
@@ -152,6 +174,58 @@ export struct Match3Page {
                     .id('match3-gem-' + r + '-' + c + '-' + this.viewModel.gemType(r, c))
                     .width(this.cell * 0.88).height(this.cell * 0.88)
                     .objectFit(ImageFit.Contain)
+                    .opacity(this.viewModel.specialAt(r, c) === 4 ? 0.55 : 1)
+
+                  // 特殊宝石标记：横向(1)/纵向(2)/炸弹(3)/彩虹(4)
+                  if (this.viewModel.specialAt(r, c) === 1) {
+                    Row()
+                      .width(this.cell * 0.82).height(4)
+                      .borderRadius(2).backgroundColor(SemanticColors.textOnPrimary)
+                      .hitTestBehavior(HitTestMode.None)
+                    Text('↔').fontSize(Math.max(10, this.cell * 0.34)).fontWeight(FontWeight.Bold)
+                      .fontColor(SemanticColors.textOnPrimary)
+                      .backgroundColor(SemanticColors.primary).borderRadius(RadiusTokens.xs)
+                      .padding({ left: 2, right: 2 }).hitTestBehavior(HitTestMode.None)
+                  } else if (this.viewModel.specialAt(r, c) === 2) {
+                    Column()
+                      .width(4).height(this.cell * 0.82)
+                      .borderRadius(2).backgroundColor(SemanticColors.textOnPrimary)
+                      .hitTestBehavior(HitTestMode.None)
+                    Text('↕').fontSize(Math.max(10, this.cell * 0.34)).fontWeight(FontWeight.Bold)
+                      .fontColor(SemanticColors.textOnPrimary)
+                      .backgroundColor(SemanticColors.primary).borderRadius(RadiusTokens.xs)
+                      .padding({ left: 2, right: 2 }).hitTestBehavior(HitTestMode.None)
+                  } else if (this.viewModel.specialAt(r, c) === 3) {
+                    Column()
+                      .width(this.cell * 0.92).height(this.cell * 0.92)
+                      .borderRadius(RadiusTokens.md)
+                      .border({ width: 2.5, color: SemanticColors.warning, radius: RadiusTokens.md })
+                      .hitTestBehavior(HitTestMode.None)
+                    SymbolGlyph($r('sys.symbol.bolt_fill'))
+                      .fontSize(Math.max(12, this.cell * 0.42))
+                      .fontColor([SemanticColors.warning])
+                      .hitTestBehavior(HitTestMode.None)
+                  } else if (this.viewModel.specialAt(r, c) === 4) {
+                    Column()
+                      .width(this.cell * 0.92).height(this.cell * 0.92)
+                      .borderRadius(RadiusTokens.full)
+                      .border({ width: 2.5, color: SemanticColors.accent, radius: RadiusTokens.full })
+                      .backgroundColor(SemanticColors.selectionSurface)
+                      .hitTestBehavior(HitTestMode.None)
+                    SymbolGlyph($r('sys.symbol.star_fill'))
+                      .fontSize(Math.max(14, this.cell * 0.5))
+                      .fontColor([SemanticColors.primary])
+                      .hitTestBehavior(HitTestMode.None)
+                  }
+
+                  // 提示高亮
+                  if (this.viewModel.isHinted(r, c)) {
+                    Column()
+                      .width(this.cell).height(this.cell)
+                      .borderRadius(RadiusTokens.md)
+                      .border({ width: 2.5, color: SemanticColors.accent, radius: RadiusTokens.md })
+                      .hitTestBehavior(HitTestMode.None)
+                  }
 
                   // 选中高亮：边框 + 缩放
                   if (this.viewModel.isSelected(r, c)) {
@@ -199,12 +273,42 @@ export struct Match3Page {
           }
         })
 
-        Text($r('app.string.match3_swap_hint')).fontSize(FontTokens.sizeBodySmall).fontColor(SemanticColors.textSecondary)
-          .padding({ top: SpacingTokens.xs, bottom: SpacingTokens.base })
+        Row({ space: SpacingTokens.sm }) {
+          if (this.viewModel.comboLevel >= 2) {
+            Text($r('app.string.match3_combo', this.viewModel.comboLevel))
+              .fontSize(FontTokens.sizeBody).fontWeight(FontWeight.Bold)
+              .fontColor(SemanticColors.warningText)
+              .padding({ left: SpacingTokens.sm, right: SpacingTokens.sm, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+              .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.full)
+              .id('match3-combo')
+          }
+          Text($r('app.string.match3_swap_hint')).fontSize(FontTokens.sizeBodySmall).fontColor(SemanticColors.textSecondary)
+            .layoutWeight(1).textAlign(TextAlign.Center)
+          if (this.viewModel.status === GameStatus.PLAYING) {
+            Button($r('app.string.match3_hint_action'), { type: ButtonType.Normal })
+              .height(34).padding({ left: SpacingTokens.md, right: SpacingTokens.md })
+              .fontSize(FontTokens.sizeBodySmall).fontWeight(FontWeight.Medium)
+              .fontColor(SemanticColors.primary).backgroundColor(SemanticColors.surface)
+              .borderRadius(RadiusTokens.full).border({ width: 1, color: SemanticColors.primary })
+              .id('match3-hint')
+              .onClick(() => { this.viewModel.showHint(); })
+          }
+        }.width('100%').padding({ left: SpacingTokens.base, right: SpacingTokens.base, top: SpacingTokens.xs, bottom: SpacingTokens.base })
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
 
       // 步数用尽结算弹窗
-      if (this.viewModel.status === GameStatus.OVER) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.status === GameStatus.OVER && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'match3',
           symbol: $r('sys.symbol.star_fill'),
           symbolColor: SemanticColors.warning,
@@ -223,10 +327,8 @@ export struct Match3Page {
       // 对局中返回确认弹窗
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.viewModel.dismissExitConfirm();
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }

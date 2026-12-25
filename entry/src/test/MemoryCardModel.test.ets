@@ -2,7 +2,7 @@
  * 记忆翻牌 Model 层单测
  */
 import { describe, it, expect } from '@ohos/hypium';
-import { Card, MemoryCardRules } from '../main/ets/model/game/MemoryCardModel';
+import { MemoryCardRules } from '../main/ets/model/game/MemoryCardModel';
 import { SeededRandom } from '../main/ets/model/game/RandomSource';
 import { GameDifficulty } from '../main/ets/common/GameConstants';
 
@@ -48,6 +48,7 @@ export default function memoryCardModelTest() {
       for (let i = 1; i < cards.length; i++) {
         if (cards[i].emoji !== cards[a].emoji) { diffIdx = i; break; }
       }
+      expect(diffIdx >= 0).assertTrue();
       expect(rules.isMatch(cards, a, diffIdx)).assertFalse();
     });
 

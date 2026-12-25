@@ -14,13 +14,12 @@ import { GameDifficulty, GameStatus } from '../../common/GameConstants';
 import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
+import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { range } from '../../common/Range';
 import { MinesweeperViewModel } from '../../viewmodel/MinesweeperViewModel';
-
-const ROWS = 9;
-const COLS = 9;
 
 @ComponentV2
 export struct MinesweeperPage {
@@ -28,8 +27,8 @@ export struct MinesweeperPage {
   @Param pathStack: NavPathStack = new NavPathStack();
   @Local safeArea: SafeAreaState = SafeAreaInsets.state;
   @Local viewModel: MinesweeperViewModel = new MinesweeperViewModel();
-  @Local cellSize: number = 32;
-  private idx9: number[] = range(COLS);
+  @Local boardAreaWidth: number = 340;
+  @Local boardAreaHeight: number = 420;
   // 无障碍字符串缓存（在 aboutToAppear 中预解析，避免渲染热路径中反复调用 getStringSync）
   @Local a11yRowColFormat: string = '';
   @Local a11yFlagged: string = '';
@@ -38,7 +37,19 @@ export struct MinesweeperPage {
   @Local a11yAroundFormat: string = '';
   @Local a11yBlank: string = '';
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit')
+  @Computed get rowIndices(): number[] { return range(this.viewModel.rowCount); }
+  @Computed get colIndices(): number[] { return range(this.viewModel.colCount); }
+  @Computed get computedCellSize(): number {
+    const fit: number = ScreenUtils.calcCellForArea(this.boardAreaWidth, this.boardAreaHeight,
+      this.viewModel.colCount, this.viewModel.rowCount, 520, 20, 4);
+    return Math.max(28, fit);
+  }
+  @Computed get needsBoardScroll(): boolean {
+    return this.computedCellSize * this.viewModel.colCount + 8 > this.boardAreaWidth ||
+      this.computedCellSize * this.viewModel.rowCount + 8 > this.boardAreaHeight;
+  }
+
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
@@ -51,9 +62,19 @@ export struct MinesweeperPage {
       this.a11yAroundFormat = resolveString($r('app.string.a11y_mine_around_format'), context);
       this.a11yBlank = resolveString($r('app.string.a11y_mine_blank'), context);
     }
-    this.cellSize = ScreenUtils.calcCell(COLS, 520, 20, 24);
     GameLifecycleBus.attach(this.viewModel);
-    if (!GameSessionTransfer.restore(this.viewModel)) { this.viewModel.startGame(); }
+    const daily: DailyChallengeSpec | null = dailyChallengeSession.take('minesweeper');
+    if (daily !== null) {
+      this.viewModel.startDailyChallenge(daily);
+    } else {
+      const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+      if (continued || this.viewModel.offerSavedGame()) {
+        if (widgetLaunch.takeResume('minesweeper')) { this.viewModel.continueSavedGame(); }
+      } else {
+        widgetLaunch.takeResume('minesweeper');
+        this.viewModel.startGame();
+      }
+    }
     this.playTimeStateChanged();
   }
 
@@ -170,7 +191,16 @@ export struct MinesweeperPage {
         .linearGradient({ angle: 180, colors: [[SemanticColors.gradientScreen[0], 0], [SemanticColors.gradientScreen[1], 0.5], [SemanticColors.gradientScreen[2], 1]] })
 
       Column() {
-
+        if (this.viewModel.dailyChallengeDate.length > 0) {
+          Text(this.viewModel.dailyChallengeCompleted
+            ? $r('app.string.daily_challenge_pill_done', this.viewModel.dailyChallengeDate)
+            : $r('app.string.daily_challenge_pill_win', this.viewModel.dailyChallengeDate))
+            .fontSize(FontTokens.sizeCaption).fontWeight(FontWeight.Medium)
+            .fontColor(this.viewModel.dailyChallengeCompleted ? SemanticColors.successText : SemanticColors.primary)
+            .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+            .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.full)
+            .margin({ top: SpacingTokens.xs }).id('minesweeper-daily-pill')
+        }
 
         Row() {
           Column() {
@@ -197,51 +227,69 @@ export struct MinesweeperPage {
         }.margin({ top: 12, bottom: 12 })
 
         Column() {
-          Column() {
-            ForEach(this.idx9, (row: number) => {
-              Row() {
-                ForEach(this.idx9, (col: number) => {
-                  Stack() {
-                    if (!this.viewModel.isRevealed(row, col) && !this.viewModel.isFlagged(row, col)) {
-                      GameBoardArt($r('app.media.play_mine_cover'))
-                    }
-                    if (this.viewModel.isRevealed(row, col)) {
-                      if (this.viewModel.isMine(row, col)) {
-                        Image($r('app.media.play_mine'))
-                          .width(this.cellSize * 0.72).height(this.cellSize * 0.72).objectFit(ImageFit.Contain)
-                          .draggable(false).hitTestBehavior(HitTestMode.None)
-                      } else if (this.viewModel.cellValue(row, col) > 0) {
-                        Text('' + this.viewModel.cellValue(row, col)).fontSize(Math.max(14, this.cellSize * 0.5)).fontWeight(FontWeight.Bold)
-                          .fontColor(this.getNumColor(this.viewModel.cellValue(row, col)))
-                          .draggable(false).hitTestBehavior(HitTestMode.None)
-                      }
-                    } else if (this.viewModel.isFlagged(row, col)) {
-                      Image($r('app.media.play_flag'))
-                        .width(this.cellSize * 0.72).height(this.cellSize * 0.72).objectFit(ImageFit.Contain)
-                        .draggable(false).hitTestBehavior(HitTestMode.None)
-                    }
-                  }.width(this.cellSize).height(this.cellSize)
-                  .backgroundColor(this.getCellBg(row, col))
-                  .border({ width: 1, color: $r('app.color.play_piece_border') }).borderRadius(RadiusTokens.xs)
-                  .accessibilityText(this.cellA11y(row, col))
-                  .id('mine-cell-' + row + '-' + col).stateStyles({ pressed: this.pressedFeedback }).onClick(() => {
-                    if (this.flagMode) { this.viewModel.toggleFlag(row, col); } else { this.viewModel.reveal(row, col); }
-                  })
-                  .gesture(LongPressGesture().onAction(() => this.viewModel.toggleFlag(row, col)))
-                }, (col: number) => col.toString())
-              }
-            }, (row: number) => row.toString())
-          }.padding(2)
-          .backgroundColor($r('app.color.play_piece_border'))
-          .backgroundImage($r('app.media.play_mine_board'))
-          .backgroundImageSize({ width: '100%', height: '100%' })
-          .borderRadius(RadiusTokens.sm).id('mine-board')
+          Scroll() {
+            Scroll() {
+              Column() {
+                ForEach(this.rowIndices, (row: number) => {
+                  Row() {
+                    ForEach(this.colIndices, (col: number) => {
+                      Stack() {
+                        if (!this.viewModel.isRevealed(row, col) && !this.viewModel.isFlagged(row, col)) {
+                          GameBoardArt($r('app.media.play_mine_cover'))
+                        }
+                        if (this.viewModel.isRevealed(row, col)) {
+                          if (this.viewModel.isMine(row, col)) {
+                            Image($r('app.media.play_mine'))
+                              .width(this.computedCellSize * 0.72).height(this.computedCellSize * 0.72).objectFit(ImageFit.Contain)
+                              .draggable(false).hitTestBehavior(HitTestMode.None)
+                          } else if (this.viewModel.cellValue(row, col) > 0) {
+                            Text('' + this.viewModel.cellValue(row, col)).fontSize(Math.max(13, this.computedCellSize * 0.5)).fontWeight(FontWeight.Bold)
+                              .fontColor(this.getNumColor(this.viewModel.cellValue(row, col)))
+                              .draggable(false).hitTestBehavior(HitTestMode.None)
+                          }
+                        } else if (this.viewModel.isFlagged(row, col)) {
+                          Image($r('app.media.play_flag'))
+                            .width(this.computedCellSize * 0.72).height(this.computedCellSize * 0.72).objectFit(ImageFit.Contain)
+                            .draggable(false).hitTestBehavior(HitTestMode.None)
+                          if (this.viewModel.isWrongFlag(row, col)) {
+                            SymbolGlyph($r('sys.symbol.xmark'))
+                              .fontSize(Math.max(13, this.computedCellSize * 0.56))
+                              .fontColor([SemanticColors.errorText])
+                              .hitTestBehavior(HitTestMode.None)
+                          }
+                        }
+                      }.width(this.computedCellSize).height(this.computedCellSize)
+                      .backgroundColor(this.getCellBg(row, col))
+                      .border({ width: 1, color: $r('app.color.play_piece_border') }).borderRadius(RadiusTokens.xs)
+                      .accessibilityText(this.cellA11y(row, col))
+                      .id('mine-cell-' + row + '-' + col).stateStyles({ pressed: this.pressedFeedback }).onClick(() => {
+                        if (this.viewModel.isRevealed(row, col)) { this.viewModel.chord(row, col); }
+                        else if (this.flagMode) { this.viewModel.toggleFlag(row, col); }
+                        else { this.viewModel.reveal(row, col); }
+                      })
+                      .gesture(LongPressGesture().onAction(() => this.viewModel.toggleFlag(row, col)))
+                    }, (col: number) => this.viewModel.colCount + ':' + col)
+                  }
+                }, (row: number) => this.viewModel.rowCount + ':' + row)
+              }.padding(2)
+              .backgroundColor($r('app.color.play_piece_border'))
+              .backgroundImage($r('app.media.play_mine_board'))
+              .backgroundImageSize({ width: '100%', height: '100%' })
+              .borderRadius(RadiusTokens.sm).id('mine-board').renderGroup(true)
+            }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+              .enableScrollInteraction(this.needsBoardScroll)
+              .width(this.needsBoardScroll ? '100%' : 'auto')
+          }.scrollable(ScrollDirection.Vertical).scrollBar(BarState.Off)
+            .enableScrollInteraction(this.needsBoardScroll)
+            .align(Alignment.Center)
+            .width('100%').height('100%')
         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
           .onAreaChange((oldValue: Area, newValue: Area) => {
             const width: number = parseFloat(newValue.width as string);
             const height: number = parseFloat(newValue.height as string);
             if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
-              this.cellSize = ScreenUtils.calcCellForArea(width, height, COLS, ROWS, 520, 20, 4);
+              this.boardAreaWidth = width;
+              this.boardAreaHeight = height;
             }
           })
 
@@ -253,7 +301,18 @@ export struct MinesweeperPage {
           .margin({ bottom: SpacingTokens.base })
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
 
-      if (this.viewModel.status !== GameStatus.PLAYING) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.status !== GameStatus.PLAYING && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'minesweeper',
           celebrate: this.viewModel.gameResult,
           symbol: this.getResultSymbol(),
@@ -272,10 +331,8 @@ export struct MinesweeperPage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.viewModel.dismissExitConfirm();
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }

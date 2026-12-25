@@ -11,6 +11,7 @@ import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { ActivePiece, SHAPES, TetrisRules } from '../model/game/TetrisModel';
 import { RandomSource, RealRandom } from '../model/game/RandomSource';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 
 const COLS = 10;
 const ROWS = 20;
@@ -20,6 +21,7 @@ const GAME_ID = 'tetris';
 export class TetrisCellData {
   readonly id: number;
   @Trace mark: number = 0;
+  @Trace ghost: boolean = false;
   constructor(id: number) { this.id = id; }
 }
 
@@ -29,6 +31,9 @@ interface TetrisContinuationState {
   board: number[][];
   piece: ActivePiece | null;
   nextIndex?: number;
+  holdIndex?: number;
+  holdUsed?: boolean;
+  bag?: number[];
   score: number;
   highScore: number;
   level: number;
@@ -42,6 +47,8 @@ export class TetrisViewModel implements GameLifecycleObserver {
   @Trace board: number[][] = [];
   @Trace piece: ActivePiece | null = null;
   @Trace nextIndex: number = -1;
+  @Trace holdIndex: number = -1;
+  @Trace holdUsed: boolean = false;
   @Trace score: number = 0;
   @Trace highScore: number = 0;
   @Trace level: number = 1;
@@ -49,6 +56,9 @@ export class TetrisViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   /** 退出确认弹窗显隐（F2：对局中返回需确认） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
+  private bag: number[] = [];
 
   readonly cells: TetrisCellData[] = [];
 
@@ -91,12 +101,18 @@ export class TetrisViewModel implements GameLifecycleObserver {
     this.stopTimer();
     this.autoPaused = false;
     this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     GameDataManager.recordGameStarted(GAME_ID);
     this.board = this.rules.emptyBoard();
     this.score = 0;
     this.level = 1;
     this.status = GameStatus.PLAYING;
     this.nextIndex = -1;
+    this.holdIndex = -1;
+    this.holdUsed = false;
+    this.bag = [];
     this.spawnPiece();
   }
 
@@ -110,7 +126,7 @@ export class TetrisViewModel implements GameLifecycleObserver {
 
   startTimer(): void {
     this.stopTimer();
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING) { return; }
     this.timer = setInterval(() => {
       if (this.status === GameStatus.PLAYING) { this.drop(); }
     }, this.fallInterval());
@@ -123,11 +139,47 @@ export class TetrisViewModel implements GameLifecycleObserver {
     }
   }
 
+  private nextFromBag(): number {
+    if (this.bag.length === 0) {
+      this.bag = this.rules.createBag(this.rng);
+    }
+    const idx: number | undefined = this.bag.shift();
+    return idx !== undefined ? idx : 0;
+  }
+
   private spawnPiece(): void {
-    this.piece = this.nextIndex < 0 ? this.rules.spawn(this.rng) : this.rules.spawnShape(this.nextIndex);
-    this.nextIndex = Math.floor(this.rng.next() * SHAPES.length);
+    const pieceIndex: number = this.nextIndex < 0 ? this.nextFromBag() : this.nextIndex;
+    this.piece = this.rules.spawnShape(pieceIndex);
+    this.nextIndex = this.nextFromBag();
     if (!this.rules.canPlace(this.board, this.piece, 0, 0)) { this.gameOver(); }
     this.updateCells();
+  }
+
+  holdPreviewFilled(row: number, col: number): boolean {
+    if (this.holdIndex < 0) { return false; }
+    const shape: number[][] = SHAPES[this.holdIndex][0];
+    return row < shape.length && col < shape[row].length && shape[row][col] !== 0;
+  }
+
+  holdPiece(): boolean {
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.piece || this.holdUsed) {
+      return false;
+    }
+    const currentIdx: number = this.piece.idx;
+    if (this.holdIndex < 0) {
+      this.holdIndex = currentIdx;
+      this.holdUsed = true;
+      this.spawnPiece();
+    } else {
+      const swapIdx: number = this.holdIndex;
+      this.holdIndex = currentIdx;
+      this.holdUsed = true;
+      this.piece = this.rules.spawnShape(swapIdx);
+      if (!this.rules.canPlace(this.board, this.piece, 0, 0)) { this.gameOver(); }
+      this.updateCells();
+    }
+    gameSound.play(GAME_ID);
+    return true;
   }
 
   previewFilled(row: number, col: number): boolean {
@@ -138,7 +190,7 @@ export class TetrisViewModel implements GameLifecycleObserver {
 
   /** 每 tick 下落一格；无法再下时锁定。定时器与单测都走这里 */
   drop(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING) { return; }
     const p = this.piece;
     if (!p) { return; }
     if (this.rules.canPlace(this.board, p, 0, 1)) {
@@ -165,11 +217,26 @@ export class TetrisViewModel implements GameLifecycleObserver {
         this.startTimer();
       }
     }
+    this.holdUsed = false;
     this.spawnPiece();
   }
 
+  softDrop(): void {
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.piece) { return; }
+    const p: ActivePiece = this.piece;
+    if (this.rules.canPlace(this.board, p, 0, 1)) {
+      this.piece = new ActivePiece(p.idx, p.rot, p.x, p.y + 1);
+      this.score += 1;
+      if (this.score > this.highScore) { this.highScore = this.score; }
+      gameSound.play(GAME_ID);
+      this.updateCells();
+    } else {
+      this.lockPiece();
+    }
+  }
+
   moveLeft(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING || !this.piece) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.piece) { return; }
     if (this.rules.canPlace(this.board, this.piece, -1, 0)) {
       this.piece = new ActivePiece(this.piece.idx, this.piece.rot, this.piece.x - 1, this.piece.y);
       gameSound.play(GAME_ID);
@@ -178,7 +245,7 @@ export class TetrisViewModel implements GameLifecycleObserver {
   }
 
   moveRight(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING || !this.piece) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.piece) { return; }
     if (this.rules.canPlace(this.board, this.piece, 1, 0)) {
       this.piece = new ActivePiece(this.piece.idx, this.piece.rot, this.piece.x + 1, this.piece.y);
       gameSound.play(GAME_ID);
@@ -187,15 +254,23 @@ export class TetrisViewModel implements GameLifecycleObserver {
   }
 
   rotateBlock(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING || !this.piece) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.piece) { return; }
     const previous: ActivePiece = this.piece;
-    this.piece = this.rules.rotated(this.board, this.piece);
+    this.piece = this.rules.rotated(this.board, this.piece, 1);
+    if (this.piece.rot !== previous.rot || this.piece.x !== previous.x || this.piece.y !== previous.y) { gameSound.play(GAME_ID); }
+    this.updateCells();
+  }
+
+  rotateCounterClockwise(): void {
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.piece) { return; }
+    const previous: ActivePiece = this.piece;
+    this.piece = this.rules.rotated(this.board, this.piece, -1);
     if (this.piece.rot !== previous.rot || this.piece.x !== previous.x || this.piece.y !== previous.y) { gameSound.play(GAME_ID); }
     this.updateCells();
   }
 
   hardDrop(): void {
-    if (!this.appVisible || this.confirmExit || this.status !== GameStatus.PLAYING || !this.piece) { return; }
+    if (!this.appVisible || this.confirmExit || this.resumePending || this.status !== GameStatus.PLAYING || !this.piece) { return; }
     const finalY = this.rules.hardDropY(this.board, this.piece);
     this.piece = new ActivePiece(this.piece.idx, this.piece.rot, this.piece.x, finalY);
     this.lockPiece();
@@ -206,6 +281,7 @@ export class TetrisViewModel implements GameLifecycleObserver {
    * 中途退出会静默丢失当前得分。
    */
   private settleCurrentScore(): void {
+    if (this.resumePending || this.savedGameRevision !== GameDataManager.getSavedGameRevision()) { return; }
     if (this.score > 0) { GameDataManager.updateHighScore(GAME_ID, this.score); }
   }
 
@@ -235,6 +311,8 @@ export class TetrisViewModel implements GameLifecycleObserver {
       this.autoPaused = true;
       this.status = GameStatus.PAUSED;
     }
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -253,6 +331,7 @@ export class TetrisViewModel implements GameLifecycleObserver {
 
   /** 页面返回按钮与系统侧滑共用：进行中或暂停弹确认，其余放行 */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED) {
       gameSound.stop(GAME_ID); this.confirmExit = true;
@@ -273,11 +352,24 @@ export class TetrisViewModel implements GameLifecycleObserver {
   }
 
   private updateCells(): void {
+    const active: ActivePiece | null = this.piece;
+    const ghostY: number = active !== null ? this.rules.hardDropY(this.board, active) : -1;
+    const showGhost: boolean = active !== null && ghostY > active.y && this.status !== GameStatus.OVER;
+    const ghostShape: number[][] | null = showGhost && active !== null ? SHAPES[active.idx][active.rot] : null;
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
         const cell: TetrisCellData = this.cells[row * COLS + col];
-        const mark: number = this.rules.cellMark(this.board, this.piece, row, col);
+        const mark: number = this.rules.cellMark(this.board, active, row, col);
+        let isGhost: boolean = false;
+        if (mark === 0 && ghostShape !== null && active !== null) {
+          const gr: number = row - ghostY;
+          const gc: number = col - active.x;
+          if (gr >= 0 && gr < ghostShape.length && gc >= 0 && gc < ghostShape[0].length && ghostShape[gr][gc] !== 0) {
+            isGhost = true;
+          }
+        }
         if (cell.mark !== mark) { cell.mark = mark; }
+        if (cell.ghost !== isGhost) { cell.ghost = isGhost; }
       }
     }
   }
@@ -286,6 +378,7 @@ export class TetrisViewModel implements GameLifecycleObserver {
     gameSound.play(GAME_ID, GameSoundEvent.LOSE);
     this.status = GameStatus.OVER;
     this.stopTimer();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     if (this.score > this.highScore) { this.highScore = this.score; }
     GameDataManager.updateHighScore(GAME_ID, this.score);
   }
@@ -296,9 +389,32 @@ export class TetrisViewModel implements GameLifecycleObserver {
     this.autoPaused = false;
     this.stopTimer();
     this.settleCurrentScore();
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.stopTimer();
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    if (!this.resumePending) { return; }
+    this.resumePending = false;
+    if (this.status === GameStatus.PAUSED) {
+      this.status = GameStatus.PLAYING;
+      this.startTimer();
+    }
+  }
 
   hasProgress(): boolean { return this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED; }
 
@@ -312,6 +428,9 @@ export class TetrisViewModel implements GameLifecycleObserver {
       board: this.board,
       piece: this.piece,
       nextIndex: this.nextIndex < 0 ? undefined : this.nextIndex,
+      holdIndex: this.holdIndex < 0 ? undefined : this.holdIndex,
+      holdUsed: this.holdUsed ? true : undefined,
+      bag: this.bag.length > 0 ? this.bag.slice() : undefined,
       score: this.score,
       highScore: this.highScore,
       level: this.level,
@@ -333,13 +452,21 @@ export class TetrisViewModel implements GameLifecycleObserver {
           (s.difficulty !== GameDifficulty.EASY && s.difficulty !== GameDifficulty.NORMAL && s.difficulty !== GameDifficulty.HARD)) { return false; }
       if (!V.matrix(s.board, ROWS, COLS, 0, 7) || s.level < 1) { return false; }
       if (s.nextIndex !== undefined && !V.integer(s.nextIndex, 0, SHAPES.length - 1)) { return false; }
+      if (s.holdIndex !== undefined && !V.integer(s.holdIndex, 0, SHAPES.length - 1)) { return false; }
+      if (s.holdUsed !== undefined && typeof s.holdUsed !== 'boolean') { return false; }
+      if (s.bag !== undefined && (!Array.isArray(s.bag) || s.bag.length > SHAPES.length || !V.numbers(s.bag, s.bag.length, 0, SHAPES.length - 1))) {
+        return false;
+      }
       const p: ActivePiece | null = s.piece;
       if (p !== null && (!V.integer(p.idx, 0, 6) || !V.integer(p.rot, 0, this.rules.rotationCount(p.idx) - 1) ||
           !V.integer(p.x, -4, COLS) || !V.integer(p.y, -4, ROWS))) { return false; }
       if (p === null && s.status !== GameStatus.OVER && s.status !== GameStatus.IDLE) { return false; }
       this.stopTimer();
       this.board = s.board;
-      this.nextIndex = s.nextIndex ?? Math.floor(this.rng.next() * SHAPES.length);
+      this.bag = s.bag !== undefined ? s.bag.slice() : [];
+      this.nextIndex = s.nextIndex ?? this.nextFromBag();
+      this.holdIndex = s.holdIndex ?? -1;
+      this.holdUsed = s.holdUsed === true;
       this.score = s.score;
       this.highScore = Math.max(s.highScore, GameDataManager.getGameById(GAME_ID)?.highScore ?? 0);
       GameDataManager.updateHighScore(GAME_ID, this.highScore);
@@ -347,6 +474,8 @@ export class TetrisViewModel implements GameLifecycleObserver {
       this.status = s.status;
       this.difficulty = s.difficulty;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       const piece: ActivePiece | null = s.piece;
       this.piece = piece === null ? null : new ActivePiece(piece.idx, piece.rot, piece.x, piece.y);
       this.appVisible = true;

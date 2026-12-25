@@ -18,12 +18,18 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 @ObservedV2
 export class SafeAreaState {
   @Trace bottom: number = 0;
+  @Trace top: number = 0;
+  @Trace left: number = 0;
+  @Trace right: number = 0;
 }
 
 export class SafeAreaInsets {
   /** 底部需要额外避让的高度（vp） */
   static readonly state: SafeAreaState = new SafeAreaState();
   static get bottom(): number { return SafeAreaInsets.state.bottom; }
+  static get top(): number { return SafeAreaInsets.state.top; }
+  static get left(): number { return SafeAreaInsets.state.left; }
+  static get right(): number { return SafeAreaInsets.state.right; }
 
   /**
    * px → vp 换算系数。获取失败时退化为 1（即不换算，按原值处理）。
@@ -42,16 +48,34 @@ export class SafeAreaInsets {
   }
 
   /**
-   * 从窗口读取底部手势条避让高度并更新（单位转换为 vp）
+   * 从窗口读取底部手势条与挖孔安全区避让高度并更新（单位转换为 vp）
    */
   static updateFromWindow(win: window.Window): void {
+    const scale: number = SafeAreaInsets.density();
     try {
       const area: window.AvoidArea =
         win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
-      SafeAreaInsets.state.bottom = area.bottomRect.height / SafeAreaInsets.density();
+      SafeAreaInsets.state.bottom = area.bottomRect.height / scale;
     } catch (e) {
       hilog.error(0x0000, 'LittleGames', 'getWindowAvoidArea failed, bottom=0');
       SafeAreaInsets.state.bottom = 0;
+    }
+    if (window.AvoidAreaType.TYPE_CUTOUT !== undefined) {
+      try {
+        const cutout: window.AvoidArea =
+          win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
+        SafeAreaInsets.state.top = cutout.topRect ? cutout.topRect.height / scale : 0;
+        SafeAreaInsets.state.left = cutout.leftRect ? cutout.leftRect.width / scale : 0;
+        SafeAreaInsets.state.right = cutout.rightRect ? cutout.rightRect.width / scale : 0;
+      } catch (e) {
+        SafeAreaInsets.state.top = 0;
+        SafeAreaInsets.state.left = 0;
+        SafeAreaInsets.state.right = 0;
+      }
+    } else {
+      SafeAreaInsets.state.top = 0;
+      SafeAreaInsets.state.left = 0;
+      SafeAreaInsets.state.right = 0;
     }
   }
 }

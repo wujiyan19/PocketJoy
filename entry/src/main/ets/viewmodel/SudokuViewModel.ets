@@ -11,12 +11,22 @@ import { GameDataManager } from '../model/GameData';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { PuzzleResult, SudokuRules } from '../model/game/SudokuModel';
-import { RandomSource, RealRandom } from '../model/game/RandomSource';
+import { RandomSource, RealRandom, SeededRandom } from '../model/game/RandomSource';
+import { DailyChallengeSpec } from '../common/DailyChallenge';
 import { taskpool } from '@kit.ArkTS';
 import { generateSudokuPuzzle } from '../model/game/SudokuTask';
 
 const GAME_ID = 'sudoku';
+const MAX_SUDOKU_UNDO = 60;
 
+class SudokuSnapshot {
+  board: number[];
+  notes: number[];
+  constructor(board: number[], notes: number[]) {
+    this.board = board;
+    this.notes = notes;
+  }
+}
 
 interface SudokuContinuationState {
   version: number;
@@ -28,11 +38,16 @@ interface SudokuContinuationState {
   selectedCol: number;
   status: GameStatus;
   difficulty: GameDifficulty;
+  notes?: number[];
+  noteMode?: boolean;
 }
 
 @ObservedV2
 export class SudokuViewModel implements GameLifecycleObserver {
   @Trace board: number[] = [];
+  @Trace notes: number[] = [];
+  @Trace noteMode: boolean = false;
+  @Trace canUndo: boolean = false;
   @Trace selectedRow: number = -1;
   @Trace selectedCol: number = -1;
   @Trace status: GameStatus = GameStatus.PLAYING;
@@ -44,9 +59,14 @@ export class SudokuViewModel implements GameLifecycleObserver {
   @Trace resumePending: boolean = false;
   @Trace saveRestoreFailed: boolean = false;
   @Trace logicRating: number = 0;
+  @Trace dailyChallengeDate: string = '';
+  @Trace dailyTargetScore: number = 0;
+  @Trace dailyChallengeCompleted: boolean = false;
   private savedGameRevision: number = GameDataManager.getSavedGameRevision();
   private generation: number = 0;
   private generationTask: taskpool.Task | null = null;
+  private undoStack: SudokuSnapshot[] = [];
+  private cachedSolution: number[] = [];
 
   private rules: SudokuRules = new SudokuRules();
   private rng: RandomSource;
@@ -65,6 +85,9 @@ export class SudokuViewModel implements GameLifecycleObserver {
 
   newGame(): void {
     gameSound.stop(GAME_ID);
+    this.dailyChallengeDate = '';
+    this.dailyTargetScore = 0;
+    this.dailyChallengeCompleted = false;
     this.savedGameRevision = GameDataManager.getSavedGameRevision();
     this.cancelGeneration();
     this.isGenerating = false;
@@ -74,8 +97,58 @@ export class SudokuViewModel implements GameLifecycleObserver {
     this.startGame(result.puzzle);
   }
 
+  startDailyChallenge(spec: DailyChallengeSpec): void {
+    gameSound.stop(GAME_ID);
+    this.dailyChallengeDate = spec.dateKey;
+    this.dailyTargetScore = spec.targetScore;
+    this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    this.difficulty = spec.difficulty;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    this.cancelGeneration();
+    this.isGenerating = false;
+    this.generationFailed = false;
+    const result: PuzzleResult = this.rules.generatePuzzle(spec.difficulty, '', new SeededRandom(spec.seed));
+    this.previousKey = result.key;
+    this.startGame(result.puzzle);
+  }
+
+  async startDailyChallengeAsync(spec: DailyChallengeSpec): Promise<void> {
+    this.dailyChallengeDate = spec.dateKey;
+    this.dailyTargetScore = spec.targetScore;
+    this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    this.difficulty = spec.difficulty;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    this.cancelGeneration();
+    const generation: number = this.generation;
+    this.isGenerating = true;
+    this.generationFailed = false;
+    this.status = GameStatus.PLAYING;
+    this.selectedRow = -1;
+    this.selectedCol = -1;
+    try {
+      const task: taskpool.Task = new taskpool.Task(generateSudokuPuzzle, spec.difficulty, '', spec.seed);
+      this.generationTask = task;
+      const puzzle: number[] = await taskpool.execute(task) as number[];
+      if (generation !== this.generation) { return; }
+      if (puzzle.length !== 81) { throw new Error('Invalid puzzle'); }
+      this.previousKey = puzzle.join('');
+      this.startGame(puzzle);
+    } catch (e) {
+      if (generation === this.generation) { this.generationFailed = true; }
+    } finally {
+      if (generation === this.generation) {
+        this.generationTask = null;
+        this.isGenerating = false;
+      }
+    }
+  }
+
   /** UI 入口：后台线程出题，令快速切难度、重开和退出后的旧结果失效。 */
   async newGameAsync(): Promise<void> {
+    this.dailyChallengeDate = '';
+    this.dailyTargetScore = 0;
+    this.dailyChallengeCompleted = false;
     this.resumePending = false;
     this.savedGameRevision = GameDataManager.getSavedGameRevision();
     this.cancelGeneration();
@@ -135,6 +208,11 @@ export class SudokuViewModel implements GameLifecycleObserver {
     const f: boolean[] = [];
     for (let i = 0; i < 81; i++) { f.push(puzzle[i] !== 0); }
     this.board = b;
+    this.notes = this.rules.emptyGrid();
+    this.noteMode = false;
+    this.undoStack = [];
+    this.canUndo = false;
+    this.cachedSolution = [];
     this.fixed = f;
     this.puzzle = this.rules.copyGrid(puzzle);
     this.puzzleDifficulty = this.difficulty;
@@ -165,15 +243,71 @@ export class SudokuViewModel implements GameLifecycleObserver {
     this.board = next;
   }
 
+  private pushUndo(): void {
+    if (this.board.length !== 81) { return; }
+    const notesCopy: number[] = this.notes.length === 81 ? this.notes.slice() : this.rules.emptyGrid();
+    this.undoStack.push(new SudokuSnapshot(this.board.slice(), notesCopy));
+    if (this.undoStack.length > MAX_SUDOKU_UNDO) { this.undoStack.shift(); }
+    this.canUndo = this.undoStack.length > 0;
+  }
+
+  private prunePeerNotes(source: number[], idx: number, digit: number): number[] {
+    const next: number[] = source.length === 81 ? source.slice() : this.rules.emptyGrid();
+    const clearBit: number = ~(1 << (digit - 1));
+    const r: number = Math.floor(idx / 9);
+    const c: number = idx % 9;
+    const br: number = Math.floor(r / 3) * 3;
+    const bc: number = Math.floor(c / 3) * 3;
+    next[idx] = 0;
+    for (let i = 0; i < 9; i++) {
+      next[r * 9 + i] = next[r * 9 + i] & clearBit;
+      next[i * 9 + c] = next[i * 9 + c] & clearBit;
+    }
+    for (let rr = br; rr < br + 3; rr++) {
+      for (let cc = bc; cc < bc + 3; cc++) {
+        next[rr * 9 + cc] = next[rr * 9 + cc] & clearBit;
+      }
+    }
+    return next;
+  }
+
+  private isInputBlocked(): boolean {
+    return this.isGenerating || this.generationFailed || this.confirmExit || this.resumePending || this.status === GameStatus.OVER;
+  }
+
+  toggleNoteMode(): void {
+    if (this.isInputBlocked()) { return; }
+    this.noteMode = !this.noteMode;
+    this.saveCurrentGame();
+  }
+
+  hasNote(r: number, c: number, digit: number): boolean {
+    const mask: number = this.notes[r * 9 + c] ?? 0;
+    return (mask & (1 << (digit - 1))) !== 0;
+  }
+
   setNumber(n: number): void {
-    if (this.isGenerating || this.generationFailed || this.confirmExit || this.resumePending || !V.integer(n, 1, 9)) { return; }
+    if (this.isInputBlocked() || !V.integer(n, 1, 9)) { return; }
     const r = this.selectedRow;
     const c = this.selectedCol;
-    if (r < 0 || c < 0 || this.status === GameStatus.OVER) { return; }
+    if (r < 0 || c < 0) { return; }
     const idx = r * 9 + c;
     if (this.fixed[idx]) { return; }
+    if (this.noteMode) {
+      if (this.board[idx] !== 0) { return; }
+      this.pushUndo();
+      const nextNotes: number[] = this.notes.length === 81 ? this.notes.slice() : this.rules.emptyGrid();
+      nextNotes[idx] = nextNotes[idx] ^ (1 << (n - 1));
+      this.notes = nextNotes;
+      gameSound.play(GAME_ID);
+      this.saveRestoreFailed = false;
+      this.saveCurrentGame();
+      return;
+    }
     if (this.board[idx] === n) { return; }
+    this.pushUndo();
     this.setCell(idx, n);
+    this.notes = this.prunePeerNotes(this.notes, idx, n);
     gameSound.play(GAME_ID);
     this.saveRestoreFailed = false;
     this.checkComplete();
@@ -181,16 +315,74 @@ export class SudokuViewModel implements GameLifecycleObserver {
   }
 
   erase(): void {
-    if (this.isGenerating || this.generationFailed || this.confirmExit || this.resumePending || this.status === GameStatus.OVER) { return; }
+    if (this.isInputBlocked()) { return; }
     const r = this.selectedRow;
     const c = this.selectedCol;
     if (r < 0 || c < 0) { return; }
     const idx = r * 9 + c;
     if (this.fixed[idx]) { return; }
-    if (this.board[idx] === 0) { return; }
+    const hasNoteValue: boolean = (this.notes[idx] ?? 0) !== 0;
+    if (this.board[idx] === 0 && !hasNoteValue) { return; }
+    this.pushUndo();
     this.setCell(idx, 0);
+    if (hasNoteValue) {
+      const nextNotes: number[] = this.notes.slice();
+      nextNotes[idx] = 0;
+      this.notes = nextNotes;
+    }
     gameSound.play(GAME_ID);
     this.saveCurrentGame();
+  }
+
+  undo(): boolean {
+    if (this.isInputBlocked() || this.undoStack.length === 0) { return false; }
+    const previous: SudokuSnapshot | undefined = this.undoStack.pop();
+    if (!previous) { return false; }
+    this.board = previous.board;
+    this.notes = previous.notes;
+    this.canUndo = this.undoStack.length > 0;
+    gameSound.play(GAME_ID);
+    this.saveCurrentGame();
+    return true;
+  }
+
+  useHint(): boolean {
+    if (this.isInputBlocked() || this.puzzle.length !== 81) { return false; }
+    if (this.cachedSolution.length !== 81) {
+      this.cachedSolution = this.rules.solveUnique(this.puzzle);
+    }
+    if (this.cachedSolution.length !== 81) { return false; }
+    let target: number = -1;
+    if (this.selectedRow >= 0 && this.selectedCol >= 0) {
+      const selected: number = this.selectedRow * 9 + this.selectedCol;
+      if (!this.fixed[selected] && this.board[selected] !== this.cachedSolution[selected]) {
+        target = selected;
+      }
+    }
+    if (target < 0) {
+      for (let i = 0; i < 81; i++) {
+        if (!this.fixed[i] && this.board[i] !== this.cachedSolution[i]) {
+          target = i;
+          break;
+        }
+      }
+    }
+    if (target < 0) { return false; }
+    const digit: number = this.cachedSolution[target];
+    this.selectedRow = Math.floor(target / 9);
+    this.selectedCol = target % 9;
+    this.pushUndo();
+    this.setCell(target, digit);
+    this.notes = this.prunePeerNotes(this.notes, target, digit);
+    gameSound.play(GAME_ID, GameSoundEvent.REWARD);
+    this.saveRestoreFailed = false;
+    this.checkComplete();
+    this.saveCurrentGame();
+    return true;
+  }
+
+  @Computed get liveConflicts(): boolean[] {
+    return this.board.length === 81 ? this.rules.liveConflicts(this.board) : [];
   }
 
   @Computed get fullBoardConflicts(): boolean[] {
@@ -209,6 +401,11 @@ export class SudokuViewModel implements GameLifecycleObserver {
     if (this.difficulty === GameDifficulty.NORMAL) { score = 200; }
     else if (this.difficulty === GameDifficulty.HARD) { score = 300; }
     GameDataManager.updateHighScore(GAME_ID, score);
+    if (this.dailyChallengeDate.length > 0 && !this.dailyChallengeCompleted) {
+      this.dailyChallengeCompleted = true;
+      GameDataManager.recordDailyChallengeCompleted(this.dailyChallengeDate, score);
+      GameDataManager.flushNow();
+    }
   }
 
   // —— 供 View 渲染的只读查询 ——
@@ -281,19 +478,24 @@ export class SudokuViewModel implements GameLifecycleObserver {
   }
 
   saveCurrentGame(): void {
+    if (this.dailyChallengeDate.length > 0) { return; }
     if (this.resumePending || this.savedGameRevision !== GameDataManager.getSavedGameRevision()) { return; }
     if (this.status === GameStatus.OVER) { GameDataManager.setSavedGame(GAME_ID, ''); return; }
     if (this.isGenerating || this.generationFailed || this.board.length !== 81 || this.puzzleDifficulty !== this.difficulty) { return; }
     GameDataManager.setSavedGame(GAME_ID, this.exportContinuation());
   }
 
-  hasProgress(): boolean { return !this.isGenerating && this.status !== GameStatus.OVER && this.board.some((value: number, index: number) => !this.fixed[index] && value !== 0); }
+  hasProgress(): boolean {
+    return !this.isGenerating && this.status !== GameStatus.OVER &&
+      this.board.some((value: number, index: number) => !this.fixed[index] && (value !== 0 || (this.notes[index] ?? 0) !== 0));
+  }
 
   continuationGameId(): string { return GAME_ID; }
 
   /** Capture only game data; exporting never pauses or mutates the source game. */
   exportContinuation(): string {
     if (this.isGenerating || this.generationFailed) { throw new Error('Puzzle not ready'); }
+    const hasNotes: boolean = this.notes.length === 81 && this.notes.some((mask: number) => mask > 0);
     const state: SudokuContinuationState = {
       version: 1,
       board: this.board,
@@ -303,7 +505,9 @@ export class SudokuViewModel implements GameLifecycleObserver {
       selectedRow: this.selectedRow,
       selectedCol: this.selectedCol,
       status: this.status,
-      difficulty: this.difficulty
+      difficulty: this.difficulty,
+      notes: hasNotes ? this.notes : undefined,
+      noteMode: this.noteMode ? true : undefined
     };
     return JSON.stringify(state);
   }
@@ -320,11 +524,18 @@ export class SudokuViewModel implements GameLifecycleObserver {
           (s.difficulty !== GameDifficulty.EASY && s.difficulty !== GameDifficulty.NORMAL && s.difficulty !== GameDifficulty.HARD)) { return false; }
       if (!V.numbers(s.board, 81, 0, 9) || !V.numbers(s.puzzle, 81, 0, 9) || !V.booleans(s.fixed, 81) ||
           !V.integer(s.selectedRow, -1, 8) || !V.integer(s.selectedCol, -1, 8)) { return false; }
+      if (s.notes !== undefined && !V.numbers(s.notes, 81, 0, 511)) { return false; }
+      if (s.noteMode !== undefined && typeof s.noteMode !== 'boolean') { return false; }
       for (let i = 0; i < 81; i++) {
         if (s.fixed[i] !== (s.puzzle[i] !== 0) || (s.fixed[i] && s.board[i] !== s.puzzle[i])) { return false; }
       }
       this.cancelGeneration();
       this.board = s.board;
+      this.notes = s.notes !== undefined ? s.notes : this.rules.emptyGrid();
+      this.noteMode = s.noteMode === true;
+      this.undoStack = [];
+      this.canUndo = false;
+      this.cachedSolution = [];
       this.fixed = s.fixed;
       this.puzzle = s.puzzle;
       this.logicRating = this.rules.logicRating(s.puzzle);

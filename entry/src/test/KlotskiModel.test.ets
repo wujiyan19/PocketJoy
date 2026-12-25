@@ -41,7 +41,8 @@ export default function klotskiModelTest() {
       const blocks = rules.layout(GameDifficulty.EASY);
       const moved = rules.apply(blocks, 'b1', 0, 1);
       const b1 = rules.find(moved, 'b1');
-      expect(b1 !== undefined && b1.y).assertEqual(3);
+      expect(b1 !== undefined).assertTrue();
+      if (b1 !== undefined) { expect(b1.y).assertEqual(3); }
       const grid = rules.buildGrid(moved);
       expect(grid[3][1]).assertEqual('b1');
       expect(grid[2][1]).assertEqual(null);

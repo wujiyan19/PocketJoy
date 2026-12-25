@@ -329,4 +329,62 @@ export class SudokuRules {
     }
     return true;
   }
+
+  /** 即时冲突检测：标注所有与同行、同列或同宫其他非空格重复的格子。 */
+  liveConflicts(grid: number[]): boolean[] {
+    const conflicts: boolean[] = new Array<boolean>(81).fill(false);
+    if (grid.length !== 81) { return conflicts; }
+    for (let i = 0; i < 81; i++) {
+      const value: number = grid[i];
+      if (value > 0 && !this.isValidAt(grid, Math.floor(i / 9), i % 9, value)) {
+        conflicts[i] = true;
+      }
+    }
+    return conflicts;
+  }
+
+  private solveOneBit(grid: number[]): boolean {
+    let bestIdx: number = -1;
+    let bestMask: number = 0;
+    let bestLen: number = 10;
+    for (let i = 0; i < 81; i++) {
+      if (grid[i] !== 0) { continue; }
+      const mask: number = this.candidateMask(i);
+      if (mask === 0) { return false; }
+      const len: number = this.popCount[mask];
+      if (len < bestLen) {
+        bestLen = len;
+        bestIdx = i;
+        bestMask = mask;
+        if (len === 1) { break; }
+      }
+    }
+    if (bestIdx === -1) { return true; }
+    const r: number = Math.floor(bestIdx / 9);
+    const c: number = bestIdx % 9;
+    const b: number = this.boxOf[bestIdx];
+    let m: number = bestMask;
+    while (m !== 0) {
+      const bit: number = m & (-m);
+      m = m ^ bit;
+      grid[bestIdx] = this.bitToVal[bit];
+      this.rowMask[r] = this.rowMask[r] | bit;
+      this.colMask[c] = this.colMask[c] | bit;
+      this.boxMask[b] = this.boxMask[b] | bit;
+      if (this.solveOneBit(grid)) { return true; }
+      grid[bestIdx] = 0;
+      this.rowMask[r] = this.rowMask[r] ^ bit;
+      this.colMask[c] = this.colMask[c] ^ bit;
+      this.boxMask[b] = this.boxMask[b] ^ bit;
+    }
+    return false;
+  }
+
+  /** 确定性求解题面，供“智能提示”使用；无解时返回空数组。 */
+  solveUnique(puzzle: number[]): number[] {
+    if (puzzle.length !== 81) { return []; }
+    const work: number[] = this.copyGrid(puzzle);
+    if (!this.buildMasks(work)) { return []; }
+    return this.solveOneBit(work) ? work : [];
+  }
 }

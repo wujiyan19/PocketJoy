@@ -14,6 +14,16 @@ export struct GameArtTile {
   @Param onTap: () => void = (): void => {};
   @Param textColor: ResourceColor = SemanticColors.textPrimary;
   @Local pressed: boolean = false;
+  @Local resolvedDescription: string = '';
+
+  aboutToAppear(): void {
+    this.syncDescription();
+  }
+
+  @Monitor('description')
+  syncDescription(): void {
+    this.resolvedDescription = resolveString(this.description, this.getUIContext().getHostContext());
+  }
 
   build() {
     Button({ type: ButtonType.Normal }) {
@@ -36,7 +46,7 @@ export struct GameArtTile {
       .border({ width: this.selected ? 2 : 0, color: SemanticColors.primary })
       .scale({ x: this.pressed ? 0.92 : this.selected ? 1.04 : 1, y: this.pressed ? 0.92 : this.selected ? 1.04 : 1 })
       .animation({ duration: 160, curve: Curve.FastOutSlowIn })
-      .enabled(this.available).accessibilityText(resolveString(this.description, this.getUIContext().getHostContext())).accessibilityGroup(true)
+      .enabled(this.available).accessibilityText(this.resolvedDescription).accessibilityGroup(true)
       .onClick(() => { Haptics.tap(); this.onTap(); })
       .onTouch((event: TouchEvent) => {
         if (event.type === TouchType.Down) { this.pressed = true; }

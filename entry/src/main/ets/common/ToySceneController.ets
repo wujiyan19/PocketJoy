@@ -17,6 +17,16 @@ export class ToySceneController {
   async load(uri: Resource, background: Color): Promise<boolean> {
     const generation: number = ++this.generation;
     this.failed = false;
+    this.options = undefined;
+    this.camera = null;
+    this.world = null;
+    this.fitX = 0;
+    this.fitY = 0;
+    this.nodes.clear();
+    if (this.scene !== null) {
+      this.scene.destroy();
+      this.scene = null;
+    }
     try {
       const scene: Scene = await Scene.load(uri);
       if (generation !== this.generation) { scene.destroy(); return false; }
@@ -59,6 +69,11 @@ export class ToySceneController {
       const child: Node | null = root.children.get(i);
       if (child !== null) { this.index(child); }
     }
+  }
+
+  resetProjection(): void {
+    this.fitX = 0;
+    this.fitY = 0;
   }
 
   draw(): void {

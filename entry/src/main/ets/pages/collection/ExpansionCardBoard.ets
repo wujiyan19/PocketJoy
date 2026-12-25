@@ -1,6 +1,7 @@
 import { ExpansionViewModel } from '../../viewmodel/ExpansionViewModel';
 import { ExpansionPile } from '../../model/game/ExpansionState';
 import { CHESS_IDS } from '../../model/game/ExpansionChess';
+import { spiderCardSuit } from '../../model/game/ExpansionCards';
 import { SemanticColors, FontTokens, SpacingTokens, RadiusTokens } from '../../common/DesignTokens';
 import { range } from '../../common/Range';
 import { ExpansionArt } from '../../common/ExpansionArt';
@@ -18,13 +19,27 @@ export struct ExpansionCardBoard {
   }
   @Param gameId: string = '';
   @Param vm: ExpansionViewModel = new ExpansionViewModel();
+  private lastTapCard: number = -1;
+  private lastTapAt: number = 0;
+  private handleCardTap(card: number): void {
+    const now: number = Date.now();
+    if (this.lastTapCard === card && now - this.lastTapAt < 320) {
+      this.lastTapCard = -1;
+      this.lastTapAt = 0;
+      this.vm.tap(300 + card);
+      return;
+    }
+    this.lastTapCard = card;
+    this.lastTapAt = now;
+    this.vm.tap(card);
+  }
   cardText(card: number): string {
     if (this.gameId === 'spider' && this.vm.state.pieces[card].w === 0) { return '▧'; }
-    return (this.gameId === 'spider' ? '♤' : ['♤', '♡', '♢', '♧'][Math.floor(card / 13)]) + ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][card % 13];
+    const suit: number = this.gameId === 'spider' ? spiderCardSuit(this.vm.state.level, card) : Math.floor(card / 13);
+    return ['♤', '♡', '♢', '♧'][suit] + ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][card % 13];
   }
   cardColor(card: number): Resource {
-    if (this.gameId === 'spider') { return SemanticColors.textPrimary; }
-    const suit: number = Math.floor(card / 13);
+    const suit: number = this.gameId === 'spider' ? spiderCardSuit(this.vm.state.level, card) : Math.floor(card / 13);
     return suit === 1 || suit === 2 ? SemanticColors.error : SemanticColors.textPrimary;
   }
   slotColor(slot: number): Resource {
@@ -61,7 +76,7 @@ export struct ExpansionCardBoard {
       }.width('100%').height('100%')
     }.type(ButtonType.Normal).width(this.spiderCardWidth).height(62).padding(0).backgroundColor(Color.Transparent).borderRadius(RadiusTokens.sm)
       .border({ width: this.vm.state.selected === card ? 2 : 0, color: SemanticColors.primary })
-      .accessibilityText(this.cardText(card)).onClick(() => { this.vm.tap(card); })
+      .accessibilityText(this.cardText(card)).onClick(() => { this.handleCardTap(card); })
   }
   @Builder
   Card(card: number) {
@@ -69,7 +84,7 @@ export struct ExpansionCardBoard {
       GameArtTile({ image: $r('app.media.exp_card_front'),
         label: this.cardText(card), description: this.cardText(card), textColor: this.cardColor(card),
         labelAtTop: true,
-        selected: this.vm.state.selected === card, onTap: () => { this.vm.tap(card); } })
+        selected: this.vm.state.selected === card, onTap: () => { this.handleCardTap(card); } })
     }.width(52).height(62)
   }
   @Builder
@@ -84,8 +99,11 @@ export struct ExpansionCardBoard {
             .layoutWeight(1).height(48).padding(0).borderRadius(RadiusTokens.sm).fontColor(this.slotColor(first + i))
             .backgroundColor(first === 0 ? SemanticColors.surface : SemanticColors.selectionSurface)
             .id('freecell-slot-' + (first + i)).onClick(() => {
-              if (this.vm.state.selected >= 0) { this.vm.tap(208 + first + i); }
-              else if (first === 0 && this.vm.state.piles[8 + i].cards.length > 0) { this.vm.tap(this.vm.state.piles[8 + i].cards[0]); }
+              if (first === 0) {
+                const cards: number[] = this.vm.state.piles[8 + i].cards;
+                if (cards.length > 0) { this.vm.tap(cards[0]); }
+                else if (this.vm.state.selected >= 0) { this.vm.tap(208 + i); }
+              } else if (this.vm.state.selected >= 0) { this.vm.tap(208 + first + i); }
             })
         }, (i: number) => i.toString())
       }.width('100%')
@@ -98,7 +116,9 @@ export struct ExpansionCardBoard {
         if (this.gameId === 'spider') {
           Row({ space: SpacingTokens.md }) {
             Button($r('app.string.expansion_stock', this.vm.state.piles[10].cards.length)).id('spider-stock')
-              .enabled(this.vm.state.piles[10].cards.length > 0 && this.vm.state.piles.slice(0, 10).every((p: ExpansionPile) => p.cards.length > 0))
+              .enabled(this.vm.state.piles[10].cards.length > 0 &&
+                (this.vm.state.piles.slice(0, 10).every((p: ExpansionPile) => p.cards.length > 0) ||
+                  this.vm.state.piles.slice(0, 10).reduce((sum: number, p: ExpansionPile) => sum + p.cards.length, 0) < 10))
               .onClick(() => { this.vm.tap(900); })
             Text($r('app.string.spider_sets_done', this.vm.state.data[0])).fontColor(SemanticColors.textPrimary).fontSize(FontTokens.sizeBody).id('spider-done')
           }.width('100%').justifyContent(FlexAlign.Center)
@@ -123,7 +143,7 @@ export struct ExpansionCardBoard {
                     if (this.gameId === 'spider') { this.SpiderCard(card) } else { this.Card(card) }
                   }.translate({ y: this.gameId === 'spider' ? this.spiderOffset(this.vm.state.piles[col], pos) : pos * 24 })
                     .id(this.gameId === 'spider' ? 'spider-card-' + col + '-' + pos : 'freecell-card-' + col + '-' + pos + '-' + card)
-                }, (card: number) => card.toString())
+                }, (card: number, pos: number) => card.toString() + ':' + pos.toString())
               }.width(this.gameId === 'freecell' ? 52 : this.spiderCardWidth).height(this.tableauHeight()).id(this.gameId === 'spider' ? 'spider-pile-' + col : 'freecell-pile-' + col)
             }, (col: number) => col.toString())
           }
@@ -136,8 +156,14 @@ export struct ExpansionCardBoard {
         .backgroundImageSize({ width: '100%', height: '100%' })
       if (this.gameId === 'freecell') {
         Row({ space: SpacingTokens.sm }) {
-          Button($r('app.string.expansion_foundation')).layoutWeight(1).enabled(this.vm.state.selected >= 0).id('freecell-home')
-            .onClick(() => { this.vm.tap(900); })
+          if (this.vm.canAutoCompleteCards) {
+            Button($r('app.string.card_auto_complete')).layoutWeight(1).backgroundColor(SemanticColors.primary)
+              .fontColor(SemanticColors.textOnPrimary).id('freecell-auto-complete')
+              .onClick(() => { this.vm.autoCompleteCards(); })
+          } else {
+            Button($r('app.string.expansion_foundation')).layoutWeight(1).enabled(this.vm.state.selected >= 0).id('freecell-home')
+              .onClick(() => { this.vm.tap(900); })
+          }
           Button($r('app.string.expansion_undo')).layoutWeight(1).enabled(this.vm.canUndo).id('freecell-undo').onClick(() => { this.vm.undo(); })
         }.width('100%')
       }

@@ -28,7 +28,9 @@ import { CategoryTab } from './home/CategoryTab';
 import { HomeCatalog } from './home/HomeCatalog';
 import { ProfileTab, ProfileGameRank } from './home/ProfileTab';
 import { HarmonyMotion } from '../common/HarmonyMotion';
+import { AchievementItem, computeAchievements } from '../common/GameAchievements';
 import { DailyFeaturedViewModel } from '../viewmodel/DailyFeaturedViewModel';
+import { DailyChallengeSpec, dailyChallengeForToday, dailyChallengeSession } from '../common/DailyChallenge';
 import { WidgetLaunch, widgetLaunch } from '../widgets/WidgetLaunch';
 
 @Entry
@@ -43,6 +45,14 @@ struct Index {
   @Local totalStarts: number = 0;
   @Local recentGames: GameInfo[] = [];
   @Local savedGames: GameInfo[] = [];
+  @Local favoriteIds: string[] = [];
+  @Local favoriteGames: GameInfo[] = [];
+  @Local streakDays: number = 0;
+  @Local achievements: AchievementItem[] = [];
+  @Local dailySpec: DailyChallengeSpec = dailyChallengeForToday();
+  @Local dailyChallengeGame: GameInfo | undefined = undefined;
+  @Local dailyCompletedDates: string[] = [];
+  @Local dailyChallengeStreak: number = 0;
   @Local playHistory: PlayedGameRecord[] = [];
   @Local playedGameCount: number = 0;
   @Local totalPlayTimeMs: number = 0;
@@ -59,10 +69,14 @@ struct Index {
   openWidgetGame(): void {
     const gameId: string = this.cardLaunch.takeGameId();
     if (gameId.length === 0) { return; }
+    const route: string = GameRoutes.routeName(gameId);
+    if (route.length === 0) { return; }
+    AppContinuation.setRestoring(false);
+    GameSessionTransfer.clear();
     GameLifecycleBus.suspendSession();
     GameDataManager.flushNow();
     this.pathStack = new NavPathStack();
-    this.pathStack.pushPathByName(GameRoutes.routeName(gameId), null, false);
+    this.pathStack.pushPathByName(route, null, false);
     this.navigationGeneration++;
   }
 
@@ -151,12 +165,38 @@ struct Index {
     this.rankedGames = GameDataManager.getFrequentlyPlayed(6).map((game: GameInfo): ProfileGameRank =>
       ({ game: game, starts: GameDataManager.getPlayCount(game.id) }));
     this.playHistory = GameDataManager.getPlayHistory();
-    this.savedGames = games.filter((game: GameInfo): boolean =>
-      (game.id === '2048' || game.id === 'sudoku') && GameDataManager.getSavedGame(game.id).length > 0);
+    const savedIds: string[] = GameDataManager.getSavedGameIds();
+    const savedList: GameInfo[] = [];
+    for (let i: number = 0; i < savedIds.length; i++) {
+      const saved: GameInfo | undefined = GameDataManager.getGameById(savedIds[i]);
+      if (saved !== undefined) { savedList.push(saved); }
+    }
+    this.savedGames = savedList;
+    this.favoriteIds = GameDataManager.getFavoriteGameIds();
+    this.favoriteGames = GameDataManager.getFavoriteGames();
     this.recentGames = this.playHistory.slice(0, 5).map((record: PlayedGameRecord) => record.game);
     this.playedGameCount = GameDataManager.getPlayedGameCount();
     this.totalPlayTimeMs = GameDataManager.getTotalPlayTimeMs();
     this.totalStarts = GameDataManager.getTotalStarts();
+    this.streakDays = GameDataManager.getCurrentStreak();
+    this.dailySpec = dailyChallengeForToday();
+    this.dailyChallengeGame = GameDataManager.getGameById(this.dailySpec.gameId);
+    this.dailyCompletedDates = GameDataManager.getDailyChallengeDates();
+    this.dailyChallengeStreak = GameDataManager.getDailyChallengeStreak();
+    this.achievements = computeAchievements(this.playedGameCount, this.catalog.total,
+      this.totalStarts, this.totalPlayTimeMs, this.streakDays);
+  }
+
+  startDailyChallenge(): void {
+    if (this.dailyChallengeGame === undefined) { return; }
+    dailyChallengeSession.prepare(this.dailySpec);
+    this.navigateToGame(this.dailyChallengeGame);
+  }
+
+  toggleFavorite(gameId: string): void {
+    GameDataManager.toggleFavorite(gameId);
+    this.favoriteIds = GameDataManager.getFavoriteGameIds();
+    this.favoriteGames = GameDataManager.getFavoriteGames();
   }
 
   /**
@@ -223,6 +263,15 @@ struct Index {
                 newGames: this.catalog.featured,
                 recentGames: this.recentGames,
                 savedGames: this.savedGames,
+                favoriteGames: this.favoriteGames,
+                favoriteIds: this.favoriteIds,
+                dailyChallengeGame: this.dailyChallengeGame,
+                dailyChallengeDate: this.dailySpec.dateKey,
+                dailyChallengeCompleted: this.dailyCompletedDates.includes(this.dailySpec.dateKey),
+                dailyChallengeStreak: this.dailyChallengeStreak,
+                dailyChallengeTargetScore: this.dailySpec.targetScore,
+                onDailyChallengeClick: () => { this.startDailyChallenge(); },
+                onToggleFavorite: (gameId: string) => { this.toggleFavorite(gameId); },
                 onResumeGameClick: (game: GameInfo) => { widgetLaunch.prepareResume(game.id); this.navigateToGame(game); },
                 onSettingsClick: () => { this.pathStack.pushPathByName('SettingsPage', null); },
                 onHistoryClick: () => { this.pathStack.pushPathByName('PlayHistoryPage', null); },
@@ -233,6 +282,8 @@ struct Index {
             TabContent() {
               CategoryTab({
                 catalog: this.catalog,
+                favoriteIds: this.favoriteIds,
+                onToggleFavorite: (gameId: string) => { this.toggleFavorite(gameId); },
                 onSettingsClick: () => { this.pathStack.pushPathByName('SettingsPage', null); },
                 onGameClick: (game: GameInfo) => { this.navigateToGame(game); }
               })
@@ -246,6 +297,12 @@ struct Index {
                 recentGames: this.recentGames,
                 playedGameCount: this.playedGameCount,
                 totalPlayTimeMs: this.totalPlayTimeMs,
+                streakDays: this.streakDays,
+                dailyCompletedDates: this.dailyCompletedDates,
+                dailyChallengeStreak: this.dailyChallengeStreak,
+                dailyChallengeTodayKey: this.dailySpec.dateKey,
+                onStartDailyChallenge: () => { this.startDailyChallenge(); },
+                achievements: this.achievements,
                 onGameClick: (game: GameInfo) => { this.navigateToGame(game); },
                 onSettingsClick: () => { this.pathStack.pushPathByName('SettingsPage', null); }
               })
@@ -258,7 +315,6 @@ struct Index {
           .barFloatingStyle(this.floatingTabStyle)
           .onChange((index: number) => {
             this.currentTab = index;
-            this.refreshScores();
           })
           .layoutWeight(1)
           }

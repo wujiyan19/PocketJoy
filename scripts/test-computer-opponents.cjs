@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, Frames } = require('./test-performance.cjs');
-const ids = ['doudizhu', 'guandan', 'mahjong', 'xiangqi', 'chess', 'ludo'];
+const ids = ['xiangqi', 'chess'];
 const difficulties = ['easy', 'normal', 'hard'];
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
@@ -23,21 +23,7 @@ function game(id, level = 1, seed = 19) {
 
 function humanTurn(vm) {
   if (vm.state.id === 'chess') { vm.tap(52); vm.tap(36); }
-  else if (vm.state.id === 'xiangqi') { vm.tap(54); vm.tap(45); }
-  else if (['doudizhu', 'guandan'].includes(vm.state.id)) { vm.tap(902); vm.tap(900); }
-  else if (vm.state.id === 'mahjong') {
-    const tile = vm.state.piles[0].cards.at(-1); vm.tap(tile); vm.tap(tile);
-  } else {
-    let attempts = 0;
-    while (!vm.computerThinking && attempts++ < 100) {
-      vm.tap(900);
-      if (vm.state.data[0]) {
-        const token = vm.state.pieces.find(p => p.owner === 0 && p.x < 57 &&
-          (p.x >= 0 || vm.state.data[0] === 6));
-        assert(token); vm.tap(token.id);
-      }
-    }
-  }
+  else { vm.tap(54); vm.tap(45); }
   assert.equal(vm.computerThinking, true, `${vm.state.id} hands the turn to a computer`);
   // The rendered board acknowledges landing before the opponent delay starts.
   vm.finishChessAnimation(vm.chessAnimationSerial);
@@ -159,86 +145,11 @@ for (const id of ids) {
   });
 }
 
-function mahjongClaim(vm) {
-  const s = vm.model.state, remaining = Array.from({ length: 136 }, (_, i) => i);
-  for (const pile of s.piles) pile.cards = [];
-  const take = type => {
-    const at = remaining.findIndex(card => Math.floor(card / 4) === type);
-    assert(at >= 0); return remaining.splice(at, 1)[0];
-  };
-  s.piles[0].cards = [0, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 27, 29].map(take);
-  s.piles[8].cards = [take(0)];
-  for (let seat = 1; seat < 4; seat++) {
-    for (let i = 0; i < 13; i++) s.piles[seat].cards.push(remaining.splice((i * 7) % remaining.length, 1)[0]);
-  }
-  const used = s.piles.flatMap(pile => pile.cards);
-  s.board = [...used, ...remaining]; s.cursor = used.length; s.next = 2;
-  s.data = [1, 1, s.piles[8].cards[0] + 1, 0, 0, 0, 0, 0]; s.selected = -1;
-  assert.equal(vm.model.valid(s), true); vm.sync(false);
-}
-
-test('Mahjong: claim prompts stop the clock until the human passes or claims', () => {
-  const { f, vm } = game('mahjong'); mahjongClaim(vm);
-  const waiting = snapshot(vm); assert.equal(vm.mahjongCan(901), true);
-  assert.equal(vm.computerThinking, false); assert.equal(f.clock.count(), 0);
-  f.clock.advance(5000); assert.equal(snapshot(vm), waiting);
-  vm.tap(907); assert.equal(vm.computerThinking, true); assert.equal(f.clock.count(), 1);
-  computerRound(f, vm); vm.dispose();
-
-  const claimed = game('mahjong'); mahjongClaim(claimed.vm); claimed.vm.tap(901);
-  assert.equal(claimed.vm.state.next, 0); assert.equal(claimed.vm.state.data[4], 1);
-  assert.equal(claimed.vm.state.piles[0].cards.length, 11);
-  assert.equal(claimed.vm.computerThinking, false); assert.equal(claimed.f.clock.count(), 0);
-  claimed.vm.dispose();
-});
-
-test('Mahjong: old automatic saves keep the drawn human hand and new pending saves stay pending', () => {
-  const old = game('mahjong'), target = game('mahjong');
-  const payload = JSON.parse(old.vm.exportContinuation()); payload.state.next = 1;
-  assert.equal(target.vm.importContinuation(JSON.stringify(payload)), true);
-  assert.equal(target.vm.state.next, 0); assert.equal(target.vm.computerThinking, false);
-  const hand = snapshot(target.vm); target.f.clock.advance(2000); assert.equal(snapshot(target.vm), hand);
-  humanTurn(old.vm); assert.equal(target.vm.importContinuation(old.vm.exportContinuation()), true);
-  assert.equal(target.vm.state.next, 1); assert.equal(target.vm.state.piles[0].cards.length, 13);
-  assert.equal(target.vm.computerThinking, true); assert.equal(target.f.clock.count(), 1);
-  old.vm.dispose(); target.vm.dispose();
-});
-
-test('Mahjong: old saves with declared melds and active claim windows are distinguished', () => {
-  const source = game('mahjong'), target = game('mahjong'); mahjongClaim(source.vm);
-  const claim = source.vm.exportContinuation();
-  assert.equal(target.vm.importContinuation(claim), true);
-  assert.equal(target.vm.state.next, 2); assert.equal(target.vm.state.data[0], 1);
-  assert.equal(target.vm.computerThinking, false);
-  source.vm.tap(901);
-  const old = JSON.parse(source.vm.exportContinuation()); old.state.next = 1;
-  assert.equal(target.vm.importContinuation(JSON.stringify(old)), true);
-  assert.equal(target.vm.state.next, 0); assert.equal(target.vm.state.piles[0].cards.length, 11);
-  assert.equal(target.vm.computerThinking, false); assert.equal(target.f.clock.count(), 0);
-  source.vm.dispose(); target.vm.dispose();
-});
-
-test('Ludo: a computer win removes the timer and rejects further input', () => {
-  const { f, vm } = game('ludo');
-  const { ExpansionCards } = f.load('entry/src/main/ets/model/game/ExpansionCards.ets');
-  vm.model.cards = new ExpansionCards({ next: () => 0 });
-  const s = vm.model.state; s.next = 2;
-  for (let id = 4; id < 8; id++) s.pieces[id].x = 57;
-  s.pieces[4].x = 56; vm.sync(false);
-  assert.equal(f.clock.count(), 1); f.clock.advance(500);
-  assert.equal(vm.state.outcome, 2); assert.equal(vm.isFinished, true);
-  assert.equal(vm.computerThinking, false); assert.equal(f.clock.count(), 0);
-  const ended = snapshot(vm); f.clock.advance(5000); vm.tap(900); vm.choose(0);
-  assert.equal(snapshot(vm), ended); assert.equal(vm.model.valid(vm.state), true); vm.dispose();
-});
-
-test('The six identities and turn messages have complete localized resources', () => {
+test('The chess identities and turn messages have complete localized resources', () => {
   const root = path.resolve(__dirname, '..');
   const panel = fs.readFileSync(path.join(root, 'entry/src/main/ets/components/ComputerOpponentPanel.ets'), 'utf8');
-  const board = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/collection/ExpansionCardBoard.ets'), 'utf8');
   const page = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/collection/ExpansionPage.ets'), 'utf8');
-  const names = [...panel.matchAll(/app\.string\.(computer_\w+)/g),
-    ...board.matchAll(/app\.string\.(computer_\w+)/g)].map(match => match[1]);
+  const names = [...panel.matchAll(/app\.string\.(computer_\w+)/g)].map(match => match[1]);
   assert(page.includes('ComputerOpponentPanel({')); assert(page.includes('vm.hasComputerOpponent()'));
   assert.equal(panel.includes("id('computer-turn-status')"), true);
   for (const locale of ['base', 'zh_CN', 'en_US']) {
@@ -247,14 +158,12 @@ test('The six identities and turn messages have complete localized resources', (
     assert.equal(strings.size, entries.length, `${locale} has unique string names`);
     for (const name of names) assert(strings.get(name)?.length, `${locale}:${name}`);
     for (const id of ids) assert(strings.get(`computer_${id}`)?.length, `${locale}:${id}`);
-    for (const name of ['computer_thinking', 'computer_hand_count', 'computer_last_play']) {
-      assert(strings.get(name).includes('%d'), `${locale}:${name} retains seat placeholders`);
-    }
+    assert(strings.get('computer_thinking').includes('%d'), `${locale}:computer_thinking retains seat placeholders`);
   }
 });
 
-test('Same-screen LAN games and solitaire do not schedule computer opponents', () => {
-  for (const id of ['dots', 'tug', 'spider', 'freecell', 'solitaire']) {
+test('Card solitaire games do not schedule computer opponents', () => {
+  for (const id of ['spider', 'freecell', 'solitaire']) {
     const f = fixture(), vm = f.vm('ExpansionViewModel'); vm.init(id); vm.startGame();
     assert.equal(vm.hasComputerOpponent(), false); assert.equal(vm.computerThinking, false);
     assert.equal(f.clock.count(), 0); vm.dispose();

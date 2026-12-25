@@ -17,6 +17,7 @@ export struct ExpansionBrainBoard {
   @Local audioReady: boolean = false;
   @Local audioFailed: boolean = false;
   @Local sound: GameSound = gameSound;
+  private audioLoading: boolean = false;
   private tones: ExpansionTonePlayer = new ExpansionTonePlayer();
   aboutToAppear(): void {
     if (this.gameId === 'melody') {
@@ -28,13 +29,15 @@ export struct ExpansionBrainBoard {
   soundChanged(): void {
     if (this.gameId !== 'melody') { return; }
     if (!this.sound.enabled || this.sound.volume === GameSound.MIN_VOLUME) { this.tones.stop(); }
-    else if (!this.audioReady) { this.prepareAudio(); }
-    else { this.tones.setVolume(); }
+    else if (!this.audioReady && !this.audioLoading) { this.prepareAudio(); }
+    else if (this.audioReady) { this.tones.setVolume(); }
   }
   prepareAudio(): void {
-    this.tones.dispose(); this.tones = new ExpansionTonePlayer(); this.audioReady = false; this.audioFailed = false;
-    this.tones.onReady = (ready: boolean): void => { this.audioReady = ready; this.audioFailed = !ready; };
-    const context = this.getUIContext().getHostContext(); if (context) { this.tones.init(context.resourceManager); } else { this.audioFailed = true; }
+    this.tones.dispose(); this.tones = new ExpansionTonePlayer(); this.audioReady = false; this.audioFailed = false; this.audioLoading = true;
+    this.tones.onReady = (ready: boolean): void => { this.audioLoading = false; this.audioReady = ready; this.audioFailed = !ready; };
+    const context = this.getUIContext().getHostContext();
+    if (context) { this.tones.init(context.resourceManager); }
+    else { this.audioLoading = false; this.audioFailed = true; }
   }
   aboutToDisappear(): void { if (this.gameId === 'melody') { this.vm.setToneCallbacks((note: number): void => {}, (): void => {}); this.tones.dispose(); } }
   arenaScale(): number { return this.arenaWidth / 360; }
@@ -62,7 +65,12 @@ export struct ExpansionBrainBoard {
       }
       if (this.gameId === 'melody') { this.Melody() }
       if (this.gameId === 'beatjump') {
-        Row({ space: SpacingTokens.sm }) { ForEach(range(3), (lane: number) => { Button(['←', '●', '→'][lane]).layoutWeight(1).height($r('app.float.expansion_control_height')).id('beatjump-key-' + lane).onClick(() => { this.vm.tap(lane); }) }, (lane: number) => lane.toString()) }.width('100%')
+        Row({ space: SpacingTokens.sm }) {
+          ForEach(range(3), (lane: number) => {
+            Button(['←', '●', '→'][lane]).layoutWeight(1).height($r('app.float.expansion_control_height')).id('beatjump-key-' + lane)
+              .onTouch((event: TouchEvent) => { if (event.type === TouchType.Down) { this.vm.tap(lane); } })
+          }, (lane: number) => lane.toString())
+        }.width('100%')
       }
     }.width('100%').padding(SpacingTokens.sm).backgroundImage(this.gameId === 'beatjump' ? '' : ExpansionArt.board(this.gameId))
       .backgroundImageSize({ width: '100%', height: '100%' }).borderRadius(RadiusTokens.base)

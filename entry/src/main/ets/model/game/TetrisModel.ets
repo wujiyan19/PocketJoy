@@ -77,6 +77,18 @@ export class TetrisRules {
     return SHAPES[idx].length;
   }
 
+  /** 生成 7-bag 公平洗牌序列（每 7 块恰好包含 0..6 各一次）。 */
+  createBag(rng: RandomSource): number[] {
+    const bag: number[] = [0, 1, 2, 3, 4, 5, 6];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j: number = Math.floor(rng.next() * (i + 1));
+      const tmp: number = bag[i];
+      bag[i] = bag[j];
+      bag[j] = tmp;
+    }
+    return bag;
+  }
+
   /** 随机生成下落方块，水平居中、置于顶部 */
   spawn(rng: RandomSource): ActivePiece {
     return this.spawnShape(Math.floor(rng.next() * SHAPES.length));
@@ -103,11 +115,11 @@ export class TetrisRules {
     return true;
   }
 
-  /** 旋转一格（带回踢）。无法旋转时返回原 piece（不可变，不修改入参） */
-  rotated(board: number[][], piece: ActivePiece): ActivePiece {
+  /** 旋转一格（step = 1 顺时针，-1 逆时针，带回踢）。无法旋转时返回原 piece（不可变，不修改入参） */
+  rotated(board: number[][], piece: ActivePiece, step: number = 1): ActivePiece {
     const count = SHAPES[piece.idx].length;
     if (count <= 1) { return piece; }
-    const nextRot = (piece.rot + 1) % count;
+    const nextRot = ((piece.rot + step) % count + count) % count;
     const offsets = piece.idx === 0 ? [0, -1, 1, -2, 2, -3, 3] : [0, -1, 1, -2, 2];
     // 紧凑形状的旋转会增加包围盒高度，只上移补足的行数，避免越过堆叠障碍。
     const lift = Math.max(0, SHAPES[piece.idx][nextRot].length - SHAPES[piece.idx][piece.rot].length);

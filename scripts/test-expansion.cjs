@@ -30,21 +30,11 @@ for (const id of ['tilestack', 'watersort', 'arrowclear', 'screwout', 'parkingja
     }
   });
 }
-for (const level of [0, 1, 2]) test(`sokoban/pipes/${level}: legal generated solutions across 100 seeds`, () => {
+for (const level of [0, 1, 2]) test(`sokoban/${level}: legal generated solutions across 100 seeds`, () => {
   for (let seed = 1; seed <= 100; seed++) {
     const boxes = create('sokoban', level, seed); assert(boxes.valid(boxes.state));
     for (const d of [...boxes.state.target]) boxes.tap(d); assert.equal(boxes.state.outcome, 1, `sokoban ${seed}`);
-    const pipes = create('pipes', level, seed); assert(pipes.valid(pipes.state));
-    for (let i = 0; i < pipes.state.board.length && !pipes.state.outcome; i++) {
-      let tries = 0; while (pipes.state.board[i] !== pipes.state.target[i] && !pipes.state.outcome) { pipes.tap(i); assert(++tries < 4); }
-    } assert.equal(pipes.state.outcome, 1, `pipes ${seed}`);
   }
-});
-test('differences reject repeats and fail only after three errors', () => {
-  const m = create('differences'); m.tap(m.state.target[0]); const once = snapshot(m); m.tap(m.state.target[0]); assert.equal(snapshot(m), once);
-  for (const i of m.state.target.slice(1)) m.tap(i); assert.equal(m.state.outcome, 1);
-  const fail = create('differences'); const wrong = fail.state.board.findIndex((_, i) => !fail.state.target.includes(i));
-  fail.tap(wrong); fail.tap(wrong); assert.equal(fail.state.outcome, 0); fail.tap(wrong); assert.equal(fail.state.outcome, 2);
 });
 test('runner collisions, fish predation and hole growth have distinct outcomes', () => {
   const runner = create('runner'); runner.activate(); runner.state.cooldown = 1;
@@ -79,39 +69,11 @@ test('solitaire deals 52 unique cards, enforces sequence rules, reveals covered 
   for (let suit=0;suit<4;suit++) { m.tap(suit*13+12); m.tap(101); }
   assert.equal(m.state.outcome,1); assert(m.valid(m.state));
 });
-test('character builder supports repeated radicals and eight complete combinations', () => {
-  const m = create('characters',2);
-  while(!m.state.outcome) { const parts=[...m.state.target]; for(const part of parts) m.tap(m.state.board.indexOf(part)); m.action(); }
-  assert.equal(m.state.outcome,1); assert.equal(m.state.moves,8); assert.equal(m.state.score,800);
-});
-test('basketball scores only descending hoop crossings and has a playable five-basket solution', () => {
-  const m=create('basketball',0);
-  while(!m.state.outcome) {
-    m.aim(260,145); assert.equal(m.state.pieces.length,2);
-    for(let i=0;i<600&&m.state.pieces.length>1;i++) m.step(0.008);
-  }
-  assert.equal(m.state.outcome,1); assert.equal(m.state.data[0],5); assert(m.valid(m.state));
-});
 test('rhythm admits a full timed sequence and five misses fail', () => {
   const m=create('rhythm',2); m.activate();
   for(let i=0;i<10000&&!m.state.outcome;i++) { m.step(0.008); for(const note of [...m.state.pieces]) if(note.y>=390) m.tap(note.owner); }
   assert.equal(m.state.outcome,1); assert.equal(m.state.errors,0); assert.equal(m.state.moves,m.state.goal); assert(m.valid(m.state));
   const miss=create('rhythm'); miss.activate(); for(let i=0;i<10000&&!miss.state.outcome;i++) miss.step(0.008); assert.equal(miss.state.outcome,2);
-});
-test('restaurant orders consume prepared dishes, earn coins and finish before the clock expires', () => {
-  const m=create('restaurant',2); m.activate();
-  for(let i=0;i<15000&&!m.state.outcome;i++) {
-    for(const customer of [...m.state.pieces].filter(p=>p.kind===19)) {
-      if(m.state.board[customer.color]>0) m.tap(100+customer.id); else m.tap(customer.color);
-    } m.step(0.008);
-  }
-  assert.equal(m.state.outcome,1); assert.equal(m.state.moves,m.state.goal); assert(m.valid(m.state));
-});
-test('room defense costs coins, caps upgrades, kills attackers and repairs only damaged doors', () => {
-  const m=create('roomdefense',0); m.tap(0); m.tap(1); assert.equal(m.state.data[0],0); const before=snapshot(m); m.tap(2); assert.equal(snapshot(m),before);
-  m.activate();
-  for(let i=0;i<12000&&!m.state.outcome;i++) { for(let slot=0;slot<6;slot++) m.tap(slot); if(m.state.data[1]<75)m.tap(6); m.step(0.008); }
-  assert.equal(m.state.outcome,1); assert.equal(m.state.moves,m.state.goal); assert(m.valid(m.state));
 });
 test('block fit clears row/column simultaneously and rejects occupied or out-of-bounds shapes', () => {
   const m = create('blockfit', 0); const n = m.state.cols;
@@ -206,13 +168,10 @@ for (const id of PLAYABLE_EXPANSION_IDS.filter(id => f.data().getGameById(id) !=
 test('all registered games transfer after actual input, including live physics and selected cards', () => {
   for(const id of PLAYABLE_EXPANSION_IDS.filter(id => f.data().getGameById(id) !== undefined)) {
     const source=f.vm('ExpansionViewModel'); source.init(id); source.startGame();
-    if(['fruitmerge','bubbleshooter','basketball','blackhole','fisheat'].includes(id)) { source.aim(180,150); source.advance(160); }
-    else if(['runner','roomdefense','rhythm','restaurant'].includes(id)) { source.activate(); source.advance(160); }
+    if(['fruitmerge','bubbleshooter','blackhole','fisheat'].includes(id)) { source.aim(180,150); source.advance(160); }
+    else if(['runner','rhythm'].includes(id)) { source.activate(); source.advance(160); }
     else if(id==='solitaire') source.tap(100);
-    else if(id==='characters') source.tap(0);
     else if(id==='mahjongsolitaire') source.tap(source.state.target[0]);
-    else if(id==='yarn') { source.choose(1); source.tap(0); }
-    else if(id==='sand') { source.choose(source.state.board[0]-1); source.tap(0); }
     else if(id==='untangle') { source.tap(0); source.aim(30,230); source.setDragging(false); }
     else if(id==='sokoban') { source.selectSokobanLevel(0); source.tap(source.state.target[0]); }
     else source.tap(['arrowclear','screwout','parkingjam'].includes(id)?source.state.target[0]:0);
@@ -246,7 +205,7 @@ test('live frames pause in background and confirmation, resume correctly, and st
   vm.dispose(); assert(disposed); assert.equal(running, false); receiver.dispose();
 });
 
-for (const id of ['linktiles', 'mahjongsolitaire', 'slotpair', 'buscolor', 'yarn', 'sand', 'untangle']) for (const level of [0,1,2]) {
+for (const id of ['linktiles', 'mahjongsolitaire', 'buscolor', 'untangle']) for (const level of [0,1,2]) {
   test(`${id}/${level}: 100 generated boards complete through legal input`, () => {
     for (let seed=1;seed<=100;seed++) {
       const m=create(id,level,seed); assert(m.valid(m.state));
@@ -258,23 +217,8 @@ for (const id of ['linktiles', 'mahjongsolitaire', 'slotpair', 'buscolor', 'yarn
         }
       } else if(id==='mahjongsolitaire') {
         for(const step of [...m.state.target]) m.tap(step);
-      } else if(id==='slotpair') {
-        for(let i=0;i<m.state.goal;i++) m.tap(i%2===0?i%6:(i-1)%6);
       } else if(id==='buscolor') {
         for(const lane of m.state.data.slice(3)) m.tap(lane);
-      } else if(id==='yarn') {
-        m.choose(0);
-        for(const color of m.state.target) {
-          let safety=0;
-          while(m.state.data[color-1]!==8) {
-            const col=Array.from({length:m.state.cols},(_,i)=>i).find(i=>{const h=m.sorting.yarnHeight(m.state,i);return h>0&&m.state.board[i*8+h-1]===color;});
-            assert.notEqual(col,undefined);m.tap(col);assert(++safety<50);
-          }
-        }
-      } else if(id==='sand') {
-        for(let color=1;color<=3+level;color++) {
-          m.choose(color-1);while(m.state.board.includes(color)) m.tap(m.state.board.indexOf(color));
-        }
       } else {
         assert(m.state.data[0]>0,'initial knots must have crossings');
         let safety=0;
@@ -314,28 +258,11 @@ test('group clear rejects singletons and compacts down then left with squared sc
   m.tap(45);assert.equal(m.state.moves,0);m.tap(36);assert.equal(m.state.board[42],2);assert.equal(m.state.board[43],3);assert.equal(m.state.score,40);assert.equal(m.state.outcome,2);
   const win=create('groupclear');win.state.board.fill(1);win.tap(0);assert.equal(win.state.score,48*48*10+500);assert.equal(win.state.outcome,1);
 });
-test('drop pairs cascade after gravity and reject full columns',()=>{
-  const m=create('slotpair');m.state.board.fill(0);m.state.board[24]=1;m.state.board[30]=2;m.state.board[31]=2;m.state.target[0]=1;m.state.next=1;
-  m.tap(1);assert.equal(m.state.board.filter(Boolean).length,0);assert.equal(m.state.score,160);
-  m.state.board.fill(3);const before=snapshot(m);m.tap(0);assert.equal(snapshot(m),before);
-});
 test('bus capacity respects FIFO, waits on other colors, and undo restores dispatch',()=>{
   const m=create('buscolor',0);m.state.target.fill(1);m.state.pieces.forEach(p=>p.color=1);m.state.board.fill(1);
   m.state.target[0]=2;m.state.pieces[0].color=2;m.state.board.splice(3,3,2,2,2);
   m.tap(0);assert.equal(m.state.cursor,0);assert.deepEqual(m.state.tray,[0]);m.tap(1);assert.equal(m.state.cursor,6);assert.equal(m.state.pieces[0].w,3);assert.equal(m.state.pieces[4].w,3);
   m.undo();assert.equal(m.state.cursor,0);assert.deepEqual(m.state.tray,[0]);assert(m.valid(m.state));
-});
-test('yarn reels reject other colors, collect runs, finish at eight and undo',()=>{
-  const m=create('yarn',0);m.state.board=Array.from({length:32},(_,i)=>Math.floor(i/8)+1);
-  m.state.board[7]=2;m.state.board[15]=1;m.choose(0);m.tap(0);assert.deepEqual(m.state.tray.slice(0,2),[2,1]);
-  const before=snapshot(m);m.tap(1);assert.equal(snapshot(m),before);m.choose(1);m.tap(1);m.choose(0);m.tap(1);
-  assert.equal(m.state.data[1],8);assert.equal(m.state.tray[0],0);assert(m.valid(m.state));m.undo();assert.equal(m.state.data[1],0);
-});
-test('sand vacuum obeys selected color and can capacity, preserves every grain and undo',()=>{
-  const m=create('sand',0);m.state.board=[...new Array(16).fill(1),...new Array(16).fill(2),...new Array(16).fill(3)];
-  m.choose(1);const before=snapshot(m);m.tap(0);assert.equal(snapshot(m),before);m.choose(0);m.tap(0);
-  assert.equal(m.state.data[0],8);assert.equal(m.state.cursor,8);assert.equal(m.state.score,130);assert(m.valid(m.state));
-  m.undo();assert.equal(m.state.cursor,0);assert.equal(m.state.board.length,48);
 });
 test('untangle counts crossing/touching edges, rejects node collapse, and undo covers a drag',()=>{
   const m=create('untangle',2);const before=snapshot(m);m.tap(0);const p=m.state.pieces[1];m.aim(p.x,p.y);assert.notEqual(m.state.pieces[0].x,p.x);
@@ -344,14 +271,12 @@ test('untangle counts crossing/touching edges, rejects node collapse, and undo c
   assert.equal(m.sorting.crossings(m.state),0);const t=m.state.pieces[1];m.state.pieces[1].x=m.state.pieces[2].x;m.state.pieces[1].y=m.state.pieces[2].y;assert(m.sorting.crossings(m.state)>0);
 });
 test('new sorting and matching saves reject corrupted conservation and graph topology',()=>{
-  for(const id of ['linktiles','mahjongsolitaire','slotpair','buscolor','yarn','sand','untangle']){
+  for(const id of ['linktiles','mahjongsolitaire','buscolor','untangle']){
     const m=create(id);const s=JSON.parse(snapshot(m));
     if(id==='mahjongsolitaire')s.pieces[0].owner=7;
     else if(id==='buscolor')s.pieces[0].w=1;
-    else if(id==='yarn'||id==='sand')s.board[0]=0;
     else if(id==='untangle')s.board[0]=3;
-    else if(id==='linktiles')s.board[0]=0;
-    else s.next=99;
+    else s.board[0]=0;
     assert.equal(m.valid(s),false,id);
   }
 });
@@ -361,7 +286,7 @@ test('untangle ends the drag on background/exit and cannot move through a stale 
   vm.onAppShown();vm.aim(60,230);assert.equal(vm.exportContinuation(),hidden);vm.tap(0);vm.setDragging(true);assert(vm.requestBack());assert.equal(vm.dragging,false);assert.equal(vm.state.selected,-1);vm.dispose();
 });
 test('extreme random sources create playable matching and sorting boards',()=>{
-  for(const value of [0,0.999999])for(const id of ['linktiles','mahjongsolitaire','slotpair','buscolor','yarn','sand','untangle']){
+  for(const value of [0,0.999999])for(const id of ['linktiles','mahjongsolitaire','buscolor','untangle']){
     const m=new ExpansionModel({next:()=>value});m.start(id,2);assert(m.valid(m.state),id);
     if(id==='mahjongsolitaire') {for(const i of [...m.state.target])m.tap(i);assert.equal(m.state.outcome,1);}
     if(id==='untangle')assert(m.state.data[0]>0);

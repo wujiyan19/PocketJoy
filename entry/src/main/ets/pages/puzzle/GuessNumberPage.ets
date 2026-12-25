@@ -13,6 +13,7 @@ import { GameDifficulty, GameStatus } from '../../common/GameConstants';
 import { SafeAreaInsets, SafeAreaState } from '../../common/SafeAreaInsets';
 import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
+import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { range } from '../../common/Range';
 
@@ -24,12 +25,18 @@ export struct GuessNumberPage {
   @Local safeArea: SafeAreaState = SafeAreaInsets.state;
   @Local viewModel: GuessNumberViewModel = new GuessNumberViewModel();
 
-  @Monitor('viewModel.status', 'viewModel.confirmExit')
+  @Monitor('viewModel.status', 'viewModel.confirmExit', 'viewModel.resumePending')
   playTimeStateChanged(): void { GameLifecycleBus.updatePlayTime(this.viewModel); }
 
   aboutToAppear(): void {
     GameLifecycleBus.attach(this.viewModel);
-    if (!GameSessionTransfer.restore(this.viewModel)) { this.viewModel.startGame(); }
+    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+    if (continued || this.viewModel.offerSavedGame()) {
+      if (widgetLaunch.takeResume('guessnumber')) { this.viewModel.continueSavedGame(); }
+    } else {
+      widgetLaunch.takeResume('guessnumber');
+      this.viewModel.startGame();
+    }
     this.playTimeStateChanged();
   }
 
@@ -196,7 +203,18 @@ export struct GuessNumberPage {
         }.width('100%').layoutWeight(1).id('guess-content-scroll')
       }.width('100%').height('100%').padding({ bottom: this.safeArea.bottom })
 
-      if (this.viewModel.isWin) {
+      if (this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.save_resume_title'),
+          description: $r('app.string.save_resume_desc'),
+          confirmText: $r('app.string.save_continue'),
+          cancelText: $r('app.string.save_new_game'),
+          onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
+          onCancel: () => { this.viewModel.startGame(); }
+        })
+      }
+
+            if (this.viewModel.isWin && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'guessnumber',
           symbol: $r('sys.symbol.checkmark_circle'),
           celebrate: true,
@@ -210,7 +228,7 @@ export struct GuessNumberPage {
           showSecondary: true, secondaryText: $r('app.string.action_back'), onSecondary: () => { this.pathStack.pop(); },
           cardStyle: true
         })
-      } else if (this.viewModel.status === GameStatus.OVER) {
+      } else if (this.viewModel.status === GameStatus.OVER && !this.viewModel.resumePending) {
         GameResultDialog({ shareGameId: 'guessnumber',
           symbol: $r('sys.symbol.xmark_circle'),
           symbolColor: SemanticColors.error,
@@ -227,10 +245,8 @@ export struct GuessNumberPage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          onConfirm: () => {
-            this.viewModel.dismissExitConfirm();
-            this.pathStack.pop();
-          },
+          description: $r('app.string.save_exit_desc'),
+          onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }

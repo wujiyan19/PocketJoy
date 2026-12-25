@@ -1,6 +1,6 @@
 import { GameCategory, GameInfo } from '../common/GameConstants';
 
-/** Includes archived entries so their existing scores can still be restored. */
+/** Catalog for active classic games. */
 export function classicGames(): GameInfo[] {
   return [
     {
@@ -102,16 +102,6 @@ export function classicGames(): GameInfo[] {
       highScore: 0,
       playTimeMs: 0,
       scoreLabel: $r('app.string.game_memorycard_score_label'),
-    },
-    {
-      id: 'jumpjump',
-      name: $r('app.string.game_jumpjump_name'),
-      category: GameCategory.REACTION,
-      icon: $r('app.media.game_jumpjump'),
-      description: $r('app.string.game_jumpjump_desc'),
-      highScore: 0,
-      playTimeMs: 0,
-      scoreLabel: $r('app.string.game_jumpjump_score_label'),
     },
     {
       id: 'brickbreaker',

@@ -89,7 +89,7 @@ export class ExpansionPhysics {
       }
       for (let i: number = 0; i < s.board.length; i++) { if (s.board[i] > 0 && !anchored[i]) { s.board[i] = 0; s.score += 30; } }
     }
-    if (s.board.every((v: number) => v === 0)) { s.outcome = 1; }
+    if (s.board.every((v: number) => v === 0)) { s.outcome = 1; s.score += Math.max(0, s.goal - s.moves) * 40; }
     else if (s.moves >= s.goal || s.board.some((v: number, i: number) => v > 0 && this.bubbleY(i) + 19 >= 410)) { s.outcome = 2; }
     this.nextBubble(s); s.phase = 0;
   }

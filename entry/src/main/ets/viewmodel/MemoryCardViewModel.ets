@@ -12,6 +12,7 @@ import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { Card, MemoryCardRules } from '../model/game/MemoryCardModel';
 import { RandomSource, RealRandom } from '../model/game/RandomSource';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 
 const GAME_ID = 'memorycard';
 
@@ -43,6 +44,8 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   /** 退出确认弹窗显隐（F2：对局中返回需确认，防误丢尝试进度） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
 
   private rules: MemoryCardRules = new MemoryCardRules();
   private rng: RandomSource;
@@ -68,6 +71,10 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
 
   startGame(): void {
     gameSound.stop(GAME_ID);
+    this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     this.bestScore = GameDataManager.getBestCount(GAME_ID, this.difficulty);
     this.unclassifiedScore = GameDataManager.getUnclassifiedScore(GAME_ID);
     GameDataManager.recordGameStarted(GAME_ID);
@@ -97,7 +104,7 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
   }
 
   flipCard(idx: number): void {
-    if (this.locked || this.status === GameStatus.OVER) { return; }
+    if (this.locked || this.confirmExit || this.resumePending || this.status === GameStatus.OVER) { return; }
     if (this.flippedIdxs.length >= 2) { return; }
     if (this.cards[idx].matched) { return; }
     if (this.isAlreadyFlipped(idx)) { return; }
@@ -118,7 +125,7 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
       const a = this.flippedIdxs[0];
       const b = this.flippedIdxs[1];
       this.pendingMatch = this.rules.isMatch(this.cards, a, b);
-      this.flipTimer = setTimeout(() => { this.resolvePending(); }, this.pendingMatch ? 500 : 800);
+      this.flipTimer = setTimeout(() => { this.flipTimer = -1; this.resolvePending(); }, this.pendingMatch ? 500 : 800);
     }
   }
 
@@ -136,6 +143,7 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
       gameSound.play(GAME_ID, this.matchedCount === this.getPairCount() ? GameSoundEvent.WIN : GameSoundEvent.REWARD);
       if (this.matchedCount === this.getPairCount()) {
         this.status = GameStatus.OVER;
+        LocalGameSave.clear(GAME_ID, this.savedGameRevision);
         GameDataManager.recordBestCount(GAME_ID, this.difficulty, this.attempts);
         this.bestScore = GameDataManager.getBestCount(GAME_ID, this.difficulty);
         GameDataManager.updateHighScore(GAME_ID, this.rules.score(this.attempts));
@@ -172,9 +180,19 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
     return '' + this.bestScore;
   }
 
-  // —— GameLifecycleObserver（完成才计分；flipTimer 为亚秒级翻牌延时，切后台无需处理）——
+  private settleFlipTimer(): void {
+    if (this.flipTimer !== -1) {
+      this.clearTimer();
+      this.resolvePending();
+    }
+  }
+
+  // —— GameLifecycleObserver ——
   onAppHidden(): void {
     gameSound.stop(GAME_ID);
+    this.settleFlipTimer();
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -187,10 +205,12 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
     return this.requestBack();
   }
 
-  /** 页面返回按钮与系统侧滑共用：进行中弹确认（进度无保存机制，防误退），其余放行 */
+  /** 页面返回按钮与系统侧滑共用：进行中弹确认（防误退），其余放行 */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING) {
+      this.settleFlipTimer();
       gameSound.stop(GAME_ID); this.confirmExit = true;
       return true;
     }
@@ -201,10 +221,34 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
     this.confirmExit = false;
   }
 
-  /** 页面销毁：清理翻牌结算定时器 */
-  dispose(): void { this.clearTimer(); }
+  /** 页面销毁：清理翻牌结算定时器并持久化进度 */
+  dispose(): void {
+    this.clearTimer();
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
+  }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.clearTimer();
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    if (!this.resumePending) { return; }
+    this.resumePending = false;
+    if (this.locked) {
+      this.flipTimer = setTimeout(() => { this.flipTimer = -1; this.resolvePending(); }, this.pendingMatch ? 500 : 800);
+    }
+  }
 
   hasProgress(): boolean { return this.status !== GameStatus.OVER && (this.attempts > 0 || this.flippedIdxs.length > 0 || this.matchedCount > 0); }
 
@@ -272,9 +316,11 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
       this.locked = s.locked;
       this.pendingMatch = s.pendingMatch;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       this.cards = s.cards.map((c: Card): Card => new Card(c.id, c.emoji, c.flipped, c.matched));
       if (this.locked) {
-        this.flipTimer = setTimeout(() => { this.resolvePending(); }, this.pendingMatch ? 500 : 800);
+        this.flipTimer = setTimeout(() => { this.flipTimer = -1; this.resolvePending(); }, this.pendingMatch ? 500 : 800);
       }
       return true;
     } catch (e) {

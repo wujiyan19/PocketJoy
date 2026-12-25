@@ -23,9 +23,11 @@ const CATEGORY_SYMBOLS: Resource[] = [$r('sys.symbol.gamecontroller'), $r('sys.s
 export struct CategoryTab {
   /** 首页按当前语言解析并排序，输入搜索词不再读取资源。 */
   @Param catalog: HomeCatalog = new HomeCatalog();
+  @Param favoriteIds: string[] = [];
+  @Param onToggleFavorite: (gameId: string) => void = () => {};
   @Param onGameClick: (game: GameInfo) => void = () => {};
   @Param onSettingsClick: () => void = () => {};
-  // -1 为全部，其余索引对应 GAME_CATEGORIES。
+  // -1 为全部，-2 为收藏，其余索引对应 GAME_CATEGORIES。
   @Local currentCategory: number = -1;
   @Local searchText: string = '';
   private categoryScroller: ListScroller = new ListScroller();
@@ -34,11 +36,15 @@ export struct CategoryTab {
   /** 当前分类 + 搜索词过滤后的展示列表，随状态自动重算 */
   @Computed
   get categoryGames(): GameInfo[] {
+    if (this.currentCategory === -2) {
+      return this.catalog.search(-1, this.searchText).filter((game: GameInfo): boolean => this.favoriteIds.includes(game.id));
+    }
     return this.catalog.search(this.currentCategory, this.searchText);
   }
 
   getCategorySymbol(index: number): Resource {
-    if (index === -1) { return $r('sys.symbol.star_fill'); }
+    if (index === -2) { return $r('sys.symbol.star_fill'); }
+    if (index === -1) { return $r('sys.symbol.square_grid_2x2'); }
     return CATEGORY_SYMBOLS[index];
   }
 
@@ -131,6 +137,7 @@ export struct CategoryTab {
 
       List({ space: SpacingTokens.sm, scroller: this.categoryScroller }) {
         ListItem() { this.CategoryChip(-1, $r('app.string.cat_all')) }
+        ListItem() { this.CategoryChip(-2, $r('app.string.cat_favorites')) }
         ForEach(GAME_CATEGORIES, (category: GameCategory, index: number) => {
           ListItem() { this.CategoryChip(index, getCategoryLabel(category)) }
         }, (category: GameCategory) => category)
@@ -149,14 +156,19 @@ export struct CategoryTab {
         Column() {
           GridRow({
             gutter: { x: $r('app.float.home_grid_gap_horizontal'), y: $r('app.float.home_grid_gap_vertical') },
-            columns: { sm: 4, md: 8, lg: 12 },
+            columns: { xs: 2, sm: 4, md: 8, lg: 12 },
             breakpoints: { value: ['320vp', '600vp', '840vp'], reference: BreakpointsReference.WindowSize }
           }) {
             ForEach(this.categoryGames, (game: GameInfo) => {
-              GridCol({ span: { sm: 2, md: 2, lg: 3 } }) {
-                GameCard({ game: game, onTap: () => { this.onGameClick(game); } })
+              GridCol({ span: { xs: 2, sm: 2, md: 2, lg: 3 } }) {
+                GameCard({
+                  game: game,
+                  isFavorite: this.favoriteIds.includes(game.id),
+                  onToggleFavorite: () => { this.onToggleFavorite(game.id); },
+                  onTap: () => { this.onGameClick(game); }
+                })
               }
-            }, (game: GameInfo) => game.id + '_' + game.playTimeMs.toString())
+            }, (game: GameInfo) => game.id + '_' + game.playTimeMs.toString() + '_' + (this.favoriteIds.includes(game.id) ? '1' : '0'))
           }
           .width('100%')
           .padding({
@@ -217,11 +229,11 @@ export struct CategoryTab {
         .fontWeight(this.getCategoryWeight(index))
         .fontColor(this.getCategoryTextColor(index))
         .maxLines(1)
-      Text((index === -1 ? this.catalog.total : this.catalog.categoryCounts[index]).toString())
+      Text((index === -1 ? this.catalog.total : index === -2 ? this.favoriteIds.length : this.catalog.categoryCounts[index]).toString())
         .fontSize(FontTokens.sizeCaption).fontColor(this.getCategoryTextColor(index))
       }
     }
-    .id(index === -1 ? 'category_filter_all' : 'category_filter_' + index.toString())
+    .id(index === -1 ? 'category_filter_all' : index === -2 ? 'category_filter_favorites' : 'category_filter_' + index.toString())
     .type(ButtonType.Normal)
     .constraintSize({ minHeight: $r('app.float.home_action_min_height') })
     .padding({ left: SpacingTokens.base, right: SpacingTokens.base, top: SpacingTokens.sm, bottom: SpacingTokens.sm })

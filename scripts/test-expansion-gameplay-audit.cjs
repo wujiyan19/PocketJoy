@@ -3,24 +3,22 @@ const { fixture, Frames } = require('./test-performance.cjs');
 
 const cases = [];
 const test = (name, run) => cases.push({ name, run });
-const actionIds = ['platformer', 'grapple', 'flappy', 'fruitslice', 'rollingball', 'shooter', 'tanks', 'fortress', 'survival', 'backpack'];
-const adventureIds = ['runner', 'blackhole', 'fisheat', 'sokoban', 'pipes', 'differences'];
-const arcadeIds = ['roomdefense', 'basketball', 'rhythm', 'restaurant'];
+const actionIds = ['platformer', 'grapple', 'flappy', 'fruitslice', 'rollingball', 'shooter', 'tanks', 'survival'];
+const adventureIds = ['runner', 'blackhole', 'fisheat', 'sokoban'];
+const arcadeIds = ['rhythm'];
 const physicsIds = ['bubbleshooter', 'fruitmerge'];
-const sportsIds = ['billiards', 'penalty', 'pingpong', 'bowling', 'golf', 'drift', 'hillclimb', 'airhockey', 'tug', 'dots'];
+const sportsIds = ['pingpong', 'drift', 'hillclimb', 'airhockey'];
 const auditedIds = [...actionIds, ...adventureIds, ...arcadeIds, ...physicsIds, ...sportsIds];
 
 function activate(vm, id) {
   vm.activate();
-  if (['blackhole', 'fisheat', 'bubbleshooter', 'fruitmerge', 'basketball', 'billiards', 'golf', 'bowling', 'penalty'].includes(id)) vm.aim(260, 145);
+  if (['blackhole', 'fisheat', 'bubbleshooter', 'fruitmerge'].includes(id)) vm.aim(260, 145);
   if (id === 'platformer') { vm.tap(1); vm.tap(2); }
   if (id === 'grapple') vm.tap(0);
   if (id === 'flappy') vm.tap(0);
   if (id === 'hillclimb') vm.tap(0);
-  if (['rollingball', 'shooter', 'tanks', 'fortress', 'survival'].includes(id)) vm.aim(220, 330);
-  if (id === 'backpack') { vm.choose(0); vm.tap(0); }
-  if (id === 'differences') vm.tap(vm.state.target[0]);
-  if (['sokoban', 'pipes', 'tug', 'dots'].includes(id)) vm.tap(0);
+  if (['rollingball', 'shooter', 'tanks', 'survival'].includes(id)) vm.aim(220, 330);
+  if (id === 'sokoban') vm.tap(0);
 }
 
 for (const id of auditedIds) for (const level of [0, 1, 2]) test(`${id}/${level}: pause, background, exit and restart keep one coherent session`, () => {
@@ -84,8 +82,8 @@ for (const id of auditedIds) for (const level of [0, 1, 2]) test(`${id}/${level}
   assert.equal(vm.exportContinuation(), disposed);
 });
 
-const movingKinds = { runner: 7, roomdefense: 15, basketball: 17, rhythm: 18, restaurant: 19 };
-for (const id of ['bubbleshooter', 'fruitmerge', 'runner', 'blackhole', 'fisheat', 'roomdefense', 'basketball', 'rhythm', 'restaurant']) test(`${id}: retained render identity follows the next snapshot`, () => {
+const movingKinds = { runner: 7, rhythm: 18 };
+for (const id of ['bubbleshooter', 'fruitmerge', 'runner', 'blackhole', 'fisheat', 'rhythm']) test(`${id}: retained render identity follows the next snapshot`, () => {
   const f = fixture();
   const vm = f.vm('ExpansionViewModel');
   vm.init(id); vm.startGame(); activate(vm, id); vm.advance(96);
@@ -234,7 +232,7 @@ test('fisheat: retained render snapshot exposes left and right facing after real
   assert.equal(vm.worldPieces[0], retained); assert(retained.piece.vx > 0); assert.deepEqual(retained.piece, vm.state.pieces[0]); vm.dispose();
 });
 
-for (const id of ['runner', 'blackhole', 'fisheat', 'roomdefense', 'basketball', 'rhythm', 'restaurant', 'bubbleshooter', 'fruitmerge']) for (const level of [0, 1, 2]) test(`${id}/${level}: a generated complete game reaches its goal through actual controls`, () => {
+for (const id of ['runner', 'blackhole', 'fisheat', 'rhythm', 'bubbleshooter', 'fruitmerge']) for (const level of [0, 1, 2]) test(`${id}/${level}: a generated complete game reaches its goal through actual controls`, () => {
   const f = fixture(); const { ExpansionModel } = f.rules('Expansion');
   // Fixed sources exercise generated goals without editing positions or rules.
   const random = id === 'bubbleshooter' ? { next: () => 0 } : id === 'fruitmerge' ? { next: () => 0.99999 } : f.rng(id === 'fisheat' ? 12 : 8);

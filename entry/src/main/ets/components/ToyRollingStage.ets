@@ -34,10 +34,15 @@ export struct ToyRollingStage {
     const theme: string = GameDataManager.getThemeMode();
     const dark: boolean = theme === 'dark' || (theme === 'system' &&
       this.getUIContext().getHostContext()?.resourceManager.getConfigurationSync().colorMode === resourceManager.ColorMode.DARK);
-    const ready: boolean = await this.renderer.load(dark ? $rawfile('toy/rolling_dark.glb') : $rawfile('toy/rolling.glb'),
+    const ready: boolean = await this.renderer.load($rawfile('toy/rolling.glb'),
       dark ? { r: 0.014, g: 0.030, b: 0.045, a: 1 } : { r: 0.96, g: 0.94, b: 0.88, a: 1 });
     if (!ready) { return; }
+    const lightTheme: Node | null = this.renderer.node('theme_light');
+    const darkTheme: Node | null = this.renderer.node('theme_dark');
+    if (lightTheme !== null) { lightTheme.visible = !dark; }
+    if (darkTheme !== null) { darkTheme.visible = dark; }
     this.ball = this.renderer.node('ball'); this.goal = this.renderer.node('goal');
+    this.walls = []; this.holes = [];
     for (let i: number = 0; i < 3; i++) {
       const wall: Node | null = this.renderer.node('wall' + i);
       const hole: Node | null = this.renderer.node('hole' + i);
@@ -79,7 +84,7 @@ export struct ToyRollingStage {
     if (this.renderer.options === undefined) { return; }
     if (event.type === TouchType.Down) { this.vm.setDragging(true); }
     if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.vm.setDragging(false); }
-    if ((event.type === TouchType.Down || event.type === TouchType.Move) && event.touches.length > 0) {
+    if ((event.type === TouchType.Down || event.type === TouchType.Move) && event.touches.length > 0 && this.widthVp > 0) {
       const scale: number = this.widthVp / 360;
       this.vm.aim(event.touches[0].x / scale, event.touches[0].y / scale);
     }
@@ -109,6 +114,9 @@ export struct ToyRollingStage {
       }
     }.width('100%').aspectRatio(360 / 460).borderRadius($r('app.float.toy_board_radius')).clip(true)
       .id('toy-rolling-scene').accessibilityText($r('app.string.toy_rolling_board'))
-      .onAreaChange((oldArea: Area, area: Area) => { this.widthVp = Number(area.width); })
+      .onAreaChange((oldArea: Area, area: Area) => {
+        const width: number = Number(area.width);
+        if (Number.isFinite(width) && width > 0) { this.widthVp = width; this.renderer.resetProjection(); }
+      })
   }
 }

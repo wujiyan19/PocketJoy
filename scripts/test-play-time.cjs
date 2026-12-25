@@ -138,9 +138,9 @@ test('a transient uptime failure never produces negative duration and recovers o
 });
 
 for (const name of ['Snake', 'Tetris', 'Game2048', 'WhackMole', 'Minesweeper', 'Sudoku',
-  'SlidePuzzle', 'Klotski', 'GuessNumber', 'MemoryCard', 'JumpJump', 'BrickBreaker', 'Match3']) {
+  'SlidePuzzle', 'Klotski', 'GuessNumber', 'MemoryCard', 'BrickBreaker', 'Match3']) {
   test(`${name}: active predicate excludes modal, pause, result and first-action/generation waits`, () => {
-    const f = fixture(), vm = name === 'JumpJump' ? f.vm(name + 'ViewModel') : f.vm(name + 'ViewModel', f.rng(7));
+    const f = fixture(), vm = f.vm(name + 'ViewModel', f.rng(7));
     if (vm.setFrameLoop) vm.setFrameLoop(new Frames());
     if (name === 'Sudoku') vm.newGame(); else vm.startGame();
     if (name === 'Snake' || name === 'BrickBreaker') { assert.equal(vm.isPlayTimeActive(), false); vm.started = true; }
@@ -157,9 +157,11 @@ for (const name of ['Snake', 'Tetris', 'Game2048', 'WhackMole', 'Minesweeper', '
 }
 
 test('collection terminal result stops time; replay resets terminal state', () => {
-  const f = fixture(), vm = f.vm('CollectionViewModel'); vm.init('tictactoe'); vm.startGame();
+  const f = fixture(), vm = f.vm('CollectionViewModel'); vm.init('lights'); vm.startGame();
   assert.equal(vm.isPlayTimeActive(), true); vm.requestBack(); assert.equal(vm.isPlayTimeActive(), false);
-  vm.dismissExitConfirm(); for (const i of [0, 3, 1, 4, 2]) vm.tap(i);
+  vm.dismissExitConfirm();
+  vm.model.state.cols = 3; vm.model.state.board = [1, 1, 0, 1, 0, 0, 0, 0, 0]; vm.sync(false);
+  vm.tap(0);
   assert.equal(vm.isFinished, true); assert.equal(vm.isPlayTimeActive(), false);
   vm.startGame(); assert.equal(vm.isFinished, false); assert.equal(vm.isPlayTimeActive(), true); vm.dispose();
 });

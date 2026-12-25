@@ -11,6 +11,7 @@ export class GamePreferences {
   private unreadKeys: Set<string> = new Set<string>();
   private timer: number = -1;
   private dirty: boolean = false;
+  private writeFailed: boolean = false;
   private pendingFlushes: number = 0;
   private writeSnapshot: () => void;
 
@@ -40,8 +41,18 @@ export class GamePreferences {
     }
   }
 
-  write(key: string, value: string): void {
-    if (this.store && !this.unreadKeys.has(key)) { this.store.putSync(key, value); }
+  write(key: string, value: string): boolean {
+    if (this.store && !this.unreadKeys.has(key)) {
+      try {
+        this.store.putSync(key, value);
+      } catch (e) {
+        this.writeFailed = true;
+        this.dirty = true;
+        hilog.error(0x0000, 'LittleGames', 'Failed to write preferences key %{public}s', key);
+        return false;
+      }
+    }
+    return true;
   }
 
   /** An explicit reset may replace a value we could not read at startup. */
@@ -67,8 +78,9 @@ export class GamePreferences {
     if (!this.store || (!this.dirty && (!sync || this.pendingFlushes === 0))) { return; }
     try {
       if (this.dirty) {
+        this.writeFailed = false;
         this.writeSnapshot();
-        this.dirty = false;
+        this.dirty = this.writeFailed;
       }
       if (sync) {
         this.store.flushSync();

@@ -7,8 +7,9 @@ import { Context } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { GameDifficulty } from '../common/GameDifficulty';
 import { GameSound, gameSound } from '../common/GameSound';
-import { isGameAvailable } from '../common/GameAvailability';
+import { isGameAvailable, RETIRED_GAME_IDS } from '../common/GameAvailability';
 import { modesForGame, gameEntryForMode } from '../common/GameModes';
+import { dailyChallengeStreak, isValidDailyDateKey } from '../common/DailyChallenge';
 
 export const GAME_DATA_STORE_NAME: string = 'little_games_data';
 const KEY_HIGH_SCORES = 'highScores';
@@ -22,9 +23,51 @@ const KEY_RECENT_GAMES = 'recentGames';
 const KEY_LAST_PLAYED_AT = 'lastPlayedAt';
 const KEY_SAVED_2048 = 'savedGame2048';
 const KEY_SAVED_SUDOKU = 'savedGameSudoku';
+const KEY_SAVED_GAMES = 'savedGamesV1';
+const KEY_FAVORITE_GAMES = 'favoriteGamesV1';
+const KEY_PLAY_DATES = 'playDatesV1';
+const KEY_DAILY_CHALLENGES = 'dailyChallengesV1';
+const MAX_PLAY_DATES = 60;
+const MAX_DAILY_CHALLENGES = 365;
+const MAX_BACKUP_JSON_LENGTH: number = 524288;
 const MAX_SAVED_GAME_LENGTH: number = 8192;
+const MAX_GENERAL_SAVED_GAME_LENGTH: number = 20000;
 /** JavaScript Date 支持的最大 Unix 毫秒时间，避免历史日期格式化失败。 */
 const MAX_DATE_TIMESTAMP_MS = 8640000000000000;
+
+export class BackupImportResult {
+  ok: boolean;
+  errorCode: string;
+  importedGames: number;
+  importedDailyChallenges: number;
+  importedSaves: number;
+
+  constructor(ok: boolean, errorCode: string, importedGames: number, importedDailyChallenges: number, importedSaves: number) {
+    this.ok = ok;
+    this.errorCode = errorCode;
+    this.importedGames = importedGames;
+    this.importedDailyChallenges = importedDailyChallenges;
+    this.importedSaves = importedSaves;
+  }
+}
+
+interface BackupPayload {
+  version: number;
+  app: string;
+  exportedAt: number;
+  highScores?: Record<string, number>;
+  playTimesMs?: Record<string, number>;
+  gameStarts?: Record<string, number>;
+  modeRecords?: Record<string, number>;
+  playedGames?: string[];
+  recentGames?: string[];
+  lastPlayedAt?: Record<string, number>;
+  favorites?: string[];
+  playDates?: string[];
+  dailyChallenges?: Record<string, number>;
+  settings?: Record<string, boolean | string | number>;
+  savedGames?: Record<string, string>;
+}
 
 /** 完整游玩历史的一项；旧记录未知的最近游玩时间为 0。 */
 export class PlayedGameRecord {
@@ -45,6 +88,7 @@ export class GameDataManager {
   private static persistence: GamePreferences = new GamePreferences((): void => GameDataManager.writeSnapshot());
   private static saved2048: string = '';
   private static savedSudoku: string = '';
+  private static savedGames: Record<string, string> = {};
   private static savedGamesDirty: boolean = false;
   private static savedGameRevision: number = 0;
   /** 用户设置（持久化） */
@@ -62,13 +106,29 @@ export class GameDataManager {
   private static gameStartsDirty: boolean = false;
   private static modeRecords: Record<string, number> = {};
   private static modeRecordsDirty: boolean = false;
-  /** 完整登记目录用于保留撤下玩法的旧战绩，只有 games 对外提供上架内容。 */
+  private static favoriteGameIds: string[] = [];
+  private static favoritesDirty: boolean = false;
+  private static playDates: string[] = [];
+  private static playDatesDirty: boolean = false;
+  private static dailyChallenges: Record<string, number> = {};
+  private static dailyChallengesDirty: boolean = false;
+  private static archivedHighScores: Record<string, number> = {};
+  private static archivedPlayTimesMs: Record<string, number> = {};
+  /** 仅包含当前上架和合并子模式；撤下玩法的旧战绩保存在 archived* 与 RETIRED_GAME_IDS 白名单中。 */
   private static catalog: GameInfo[] = [
     ...classicGames(),
     ...collectionGames(),
     ...expansionGames()
   ];
   private static games: GameInfo[] = GameDataManager.catalog.filter((game: GameInfo): boolean => isGameAvailable(game.id));
+
+  private static isKnownGameId(id: string): boolean {
+    return GameDataManager.catalog.some((entry: GameInfo): boolean => entry.id === id) || RETIRED_GAME_IDS.includes(id);
+  }
+
+  private static findCatalogGame(id: string): GameInfo | undefined {
+    return GameDataManager.catalog.find((entry: GameInfo): boolean => entry.id === id);
+  }
 
   static init(context: Context): void {
     if (GameDataManager.persistence.open(context, GAME_DATA_STORE_NAME)) { GameDataManager.restore(); }
@@ -77,6 +137,26 @@ export class GameDataManager {
   }
 
   private static restore(): void {
+    for (let i: number = 0; i < GameDataManager.catalog.length; i++) {
+      GameDataManager.catalog[i].highScore = 0;
+      GameDataManager.catalog[i].playTimeMs = 0;
+    }
+    GameDataManager.archivedHighScores = {};
+    GameDataManager.archivedPlayTimesMs = {};
+    GameDataManager.settings = {
+      'hapticsEnabled': true, 'soundEnabled': true, 'soundVolume': GameSound.DEFAULT_VOLUME, 'themeMode': 'system', 'defaultDifficulty': 'normal',
+      'rememberDifficulty': false, 'confirmExitEnabled': true
+    };
+    GameDataManager.playedGameIds = [];
+    GameDataManager.recentGameIds = [];
+    GameDataManager.savedGames = {};
+    GameDataManager.savedGamesDirty = false;
+    GameDataManager.favoriteGameIds = [];
+    GameDataManager.favoritesDirty = false;
+    GameDataManager.playDates = [];
+    GameDataManager.playDatesDirty = false;
+    GameDataManager.dailyChallenges = {};
+    GameDataManager.dailyChallengesDirty = false;
     GameDataManager.modeRecords = {};
     GameDataManager.modeRecordsDirty = false;
     try {
@@ -91,27 +171,54 @@ export class GameDataManager {
     } catch (e) { /* A damaged new record cannot erase the original score maps. */ }
     GameDataManager.saved2048 = GameDataManager.persistence.read(KEY_SAVED_2048);
     GameDataManager.savedSudoku = GameDataManager.persistence.read(KEY_SAVED_SUDOKU);
+    const generalSavesJson: string = GameDataManager.persistence.read(KEY_SAVED_GAMES);
+    if (generalSavesJson.length > 0) {
+      try {
+        const parsedSaves: Record<string, string> = JSON.parse(generalSavesJson) as Record<string, string>;
+        const saveKeys: string[] = Object.keys(parsedSaves);
+        for (let i: number = 0; i < saveKeys.length; i++) {
+          const saveId: string = saveKeys[i];
+          const payload: string | undefined = parsedSaves[saveId];
+          if (saveId !== '2048' && saveId !== 'sudoku' && isGameAvailable(saveId) &&
+            typeof payload === 'string' && payload.length > 0 && payload.length <= MAX_GENERAL_SAVED_GAME_LENGTH) {
+            GameDataManager.savedGames[saveId] = payload;
+          }
+        }
+      } catch (e) {
+        hilog.error(0x0000, 'LittleGames', 'Failed to parse general saved games');
+      }
+    }
     const scoreJson = GameDataManager.persistence.read(KEY_HIGH_SCORES);
-    GameDataManager.applyMap(scoreJson, (g: GameInfo, v: number): void => {
-      if (GameDataManager.validHighScore(v)) { g.highScore = v; }
+    GameDataManager.applyMapById(scoreJson, (id: string, v: number): void => {
+      if (!GameDataManager.validHighScore(v)) { return; }
+      const g: GameInfo | undefined = GameDataManager.findCatalogGame(id);
+      if (g !== undefined) { g.highScore = v; }
+      else { GameDataManager.archivedHighScores[id] = v; }
     });
     const timeJson = GameDataManager.persistence.read(KEY_PLAY_TIMES);
-    GameDataManager.applyMap(timeJson, (g: GameInfo, v: number): void => {
-      if (Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER) { g.playTimeMs = Math.floor(v); }
+    GameDataManager.applyMapById(timeJson, (id: string, v: number): void => {
+      if (!Number.isFinite(v) || v < 0 || v > Number.MAX_SAFE_INTEGER) { return; }
+      const floored: number = Math.floor(v);
+      const g: GameInfo | undefined = GameDataManager.findCatalogGame(id);
+      if (g !== undefined) { g.playTimeMs = floored; }
+      else {
+        GameDataManager.archivedPlayTimesMs[id] = floored;
+        if (floored > 0) { GameDataManager.markPlayed(id); }
+      }
     });
     GameDataManager.gameStarts = {};
     GameDataManager.gameStartsDirty = false;
     const startsJson = GameDataManager.persistence.read(KEY_GAME_STARTS);
-    GameDataManager.applyMap(startsJson, (g: GameInfo, v: number): void => {
-      if (Number.isSafeInteger(v) && v > 0) { GameDataManager.gameStarts[g.id] = v; }
+    GameDataManager.applyMapById(startsJson, (id: string, v: number): void => {
+      if (Number.isSafeInteger(v) && v > 0) { GameDataManager.gameStarts[id] = v; }
     });
     const playedJson = GameDataManager.persistence.read(KEY_PLAYED_GAMES);
     GameDataManager.playedGameIds = GameDataManager.restoreGameIds(playedJson);
     if (playedJson.length === 0) {
       // 旧次数只用于保留「已玩游戏」数量，无法换算为时长。
       const countJson = GameDataManager.persistence.read(KEY_PLAY_COUNTS);
-      GameDataManager.applyMap(countJson, (g: GameInfo, v: number): void => {
-        if (Number.isFinite(v) && v > 0) { GameDataManager.markPlayed(g.id); }
+      GameDataManager.applyMapById(countJson, (id: string, v: number): void => {
+        if (Number.isFinite(v) && v > 0) { GameDataManager.markPlayed(id); }
       });
     }
     const recentJson = GameDataManager.persistence.read(KEY_RECENT_GAMES);
@@ -126,10 +233,10 @@ export class GameDataManager {
     // 旧版本只保存已玩标记、最近顺序或累计时长，无法推算真实游玩日期。
     GameDataManager.lastPlayedAtByGame = {};
     const lastPlayedJson = GameDataManager.persistence.read(KEY_LAST_PLAYED_AT);
-    GameDataManager.applyMap(lastPlayedJson, (g: GameInfo, v: number): void => {
+    GameDataManager.applyMapById(lastPlayedJson, (id: string, v: number): void => {
       if (Number.isFinite(v) && v > 0 && v <= MAX_DATE_TIMESTAMP_MS) {
-        GameDataManager.lastPlayedAtByGame[g.id] = Math.floor(v);
-        GameDataManager.markPlayed(g.id);
+        GameDataManager.lastPlayedAtByGame[id] = Math.floor(v);
+        GameDataManager.markPlayed(id);
       }
     });
     // 恢复用户设置
@@ -151,6 +258,79 @@ export class GameDataManager {
         hilog.error(0x0000, 'LittleGames', 'Failed to parse settings, fallback to defaults');
       }
     }
+    const favoritesJson: string = GameDataManager.persistence.read(KEY_FAVORITE_GAMES);
+    if (favoritesJson.length > 0) {
+      try {
+        const parsedFavs: string[] = JSON.parse(favoritesJson) as string[];
+        if (Array.isArray(parsedFavs)) {
+          for (let i = 0; i < parsedFavs.length; i++) {
+            const favId: string = parsedFavs[i];
+            if (typeof favId === 'string' && isGameAvailable(favId) &&
+              GameDataManager.games.some((g: GameInfo): boolean => g.id === favId) &&
+              !GameDataManager.favoriteGameIds.includes(favId)) {
+              GameDataManager.favoriteGameIds.push(favId);
+            }
+          }
+        }
+      } catch (e) {
+        hilog.error(0x0000, 'LittleGames', 'Failed to parse favorite games');
+      }
+    }
+    const playDatesJson: string = GameDataManager.persistence.read(KEY_PLAY_DATES);
+    if (playDatesJson.length > 0) {
+      try {
+        const parsedDates: string[] = JSON.parse(playDatesJson) as string[];
+        if (Array.isArray(parsedDates)) {
+          const validDates: string[] = [];
+          for (let i = 0; i < parsedDates.length; i++) {
+            const entry: string = parsedDates[i];
+            if (typeof entry === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry) && !validDates.includes(entry)) {
+              validDates.push(entry);
+            }
+          }
+          validDates.sort();
+          GameDataManager.playDates = validDates.length > MAX_PLAY_DATES ?
+            validDates.slice(validDates.length - MAX_PLAY_DATES) : validDates;
+        }
+      } catch (e) {
+        hilog.error(0x0000, 'LittleGames', 'Failed to parse play dates');
+      }
+    }
+    const dailyJson: string = GameDataManager.persistence.read(KEY_DAILY_CHALLENGES);
+    if (dailyJson.length > 0) {
+      try {
+        const parsedDaily: Record<string, number> = JSON.parse(dailyJson) as Record<string, number>;
+        if (parsedDaily !== null && typeof parsedDaily === 'object' && !Array.isArray(parsedDaily)) {
+          GameDataManager.dailyChallenges = GameDataManager.sanitizeDailyMap(parsedDaily);
+        }
+      } catch (e) {
+        hilog.error(0x0000, 'LittleGames', 'Failed to parse daily challenges');
+      }
+    }
+  }
+
+  private static sanitizeDailyMap(raw: Record<string, number>): Record<string, number> {
+    const validKeys: string[] = [];
+    const staged: Record<string, number> = {};
+    const keys: string[] = Object.keys(raw);
+    for (let i: number = 0; i < keys.length; i++) {
+      const key: string = keys[i];
+      const value: number | undefined = raw[key];
+      if (isValidDailyDateKey(key) && typeof value === 'number' && Number.isSafeInteger(value) &&
+        value >= 0 && value <= 1000000000) {
+        validKeys.push(key);
+        staged[key] = value;
+      }
+    }
+    validKeys.sort();
+    const trimmed: string[] = validKeys.length > MAX_DAILY_CHALLENGES
+      ? validKeys.slice(validKeys.length - MAX_DAILY_CHALLENGES)
+      : validKeys;
+    const result: Record<string, number> = {};
+    for (let i: number = 0; i < trimmed.length; i++) {
+      result[trimmed[i]] = staged[trimmed[i]];
+    }
+    return result;
   }
 
   private static restoreGameIds(json: string): string[] {
@@ -161,7 +341,7 @@ export class GameDataManager {
       if (!Array.isArray(ids)) { return result; }
       for (let i = 0; i < ids.length; i++) {
         const id: string = ids[i];
-        if (typeof id === 'string' && GameDataManager.catalog.some((game: GameInfo): boolean => game.id === id) && !result.includes(id)) {
+        if (typeof id === 'string' && GameDataManager.isKnownGameId(id) && !result.includes(id)) {
           result.push(id);
         }
       }
@@ -175,14 +355,15 @@ export class GameDataManager {
     if (!GameDataManager.playedGameIds.includes(id)) { GameDataManager.playedGameIds.push(id); }
   }
 
-  private static applyMap(json: string, apply: (g: GameInfo, v: number) => void): void {
+  private static applyMapById(json: string, apply: (id: string, v: number) => void): void {
     if (json.length === 0) { return; }
     try {
       const map = JSON.parse(json) as Record<string, number>;
       const keys = Object.keys(map);
       for (let i = 0; i < keys.length; i++) {
-        const game: GameInfo | undefined = GameDataManager.catalog.find((entry: GameInfo): boolean => entry.id === keys[i]);
-        if (game && typeof map[keys[i]] === 'number') { apply(game, map[keys[i]]); }
+        const key: string = keys[i];
+        const value: number | undefined = map[key];
+        if (GameDataManager.isKnownGameId(key) && typeof value === 'number') { apply(key, value); }
       }
     } catch (e) {
       // 数据损坏时回退到默认值，但要留痕便于排查
@@ -199,24 +380,57 @@ export class GameDataManager {
       scores[game.id] = game.highScore;
       times[game.id] = game.playTimeMs;
     }
+    const archivedScoreKeys: string[] = Object.keys(GameDataManager.archivedHighScores);
+    for (let i = 0; i < archivedScoreKeys.length; i++) {
+      const key: string = archivedScoreKeys[i];
+      scores[key] = GameDataManager.archivedHighScores[key];
+    }
+    const archivedTimeKeys: string[] = Object.keys(GameDataManager.archivedPlayTimesMs);
+    for (let i = 0; i < archivedTimeKeys.length; i++) {
+      const key: string = archivedTimeKeys[i];
+      times[key] = GameDataManager.archivedPlayTimesMs[key];
+    }
     GameDataManager.persistence.write(KEY_HIGH_SCORES, JSON.stringify(scores));
     if (GameDataManager.modeRecordsDirty || Object.keys(GameDataManager.modeRecords).length > 0) {
-      GameDataManager.persistence.write(KEY_MODE_RECORDS, JSON.stringify(GameDataManager.modeRecords));
-      GameDataManager.modeRecordsDirty = false;
+      if (GameDataManager.persistence.write(KEY_MODE_RECORDS, JSON.stringify(GameDataManager.modeRecords))) {
+        GameDataManager.modeRecordsDirty = false;
+      }
     }
     GameDataManager.persistence.write(KEY_PLAY_TIMES, JSON.stringify(times));
     if (GameDataManager.gameStartsDirty) {
-      GameDataManager.persistence.write(KEY_GAME_STARTS, JSON.stringify(GameDataManager.gameStarts));
-      GameDataManager.gameStartsDirty = false;
+      if (GameDataManager.persistence.write(KEY_GAME_STARTS, JSON.stringify(GameDataManager.gameStarts))) {
+        GameDataManager.gameStartsDirty = false;
+      }
     }
     GameDataManager.persistence.write(KEY_PLAYED_GAMES, JSON.stringify(GameDataManager.playedGameIds));
     GameDataManager.persistence.write(KEY_SETTINGS, JSON.stringify(GameDataManager.settings));
     GameDataManager.persistence.write(KEY_RECENT_GAMES, JSON.stringify(GameDataManager.recentGameIds));
     GameDataManager.persistence.write(KEY_LAST_PLAYED_AT, JSON.stringify(GameDataManager.lastPlayedAtByGame));
     if (GameDataManager.savedGamesDirty) {
-      GameDataManager.persistence.write(KEY_SAVED_2048, GameDataManager.saved2048);
-      GameDataManager.persistence.write(KEY_SAVED_SUDOKU, GameDataManager.savedSudoku);
-      GameDataManager.savedGamesDirty = false;
+      const ok2048: boolean = GameDataManager.persistence.write(KEY_SAVED_2048, GameDataManager.saved2048);
+      const okSudoku: boolean = GameDataManager.persistence.write(KEY_SAVED_SUDOKU, GameDataManager.savedSudoku);
+      let okGeneral: boolean = true;
+      if (Object.keys(GameDataManager.savedGames).length > 0 || GameDataManager.persistence.read(KEY_SAVED_GAMES).length > 0) {
+        okGeneral = GameDataManager.persistence.write(KEY_SAVED_GAMES, JSON.stringify(GameDataManager.savedGames));
+      }
+      if (ok2048 && okSudoku && okGeneral) {
+        GameDataManager.savedGamesDirty = false;
+      }
+    }
+    if (GameDataManager.favoritesDirty) {
+      if (GameDataManager.persistence.write(KEY_FAVORITE_GAMES, JSON.stringify(GameDataManager.favoriteGameIds))) {
+        GameDataManager.favoritesDirty = false;
+      }
+    }
+    if (GameDataManager.playDatesDirty) {
+      if (GameDataManager.persistence.write(KEY_PLAY_DATES, JSON.stringify(GameDataManager.playDates))) {
+        GameDataManager.playDatesDirty = false;
+      }
+    }
+    if (GameDataManager.dailyChallengesDirty) {
+      if (GameDataManager.persistence.write(KEY_DAILY_CHALLENGES, JSON.stringify(GameDataManager.dailyChallenges))) {
+        GameDataManager.dailyChallengesDirty = false;
+      }
     }
   }
 
@@ -242,23 +456,61 @@ export class GameDataManager {
     return result;
   }
 
-  /** Only the two supported games persist versioned, bounded game snapshots. */
+  /** Persist versioned, bounded game snapshots for all available games. */
   static getSavedGame(gameId: string): string {
     if (gameId === '2048') { return GameDataManager.saved2048; }
     if (gameId === 'sudoku') { return GameDataManager.savedSudoku; }
-    return '';
+    if (!isGameAvailable(gameId)) { return ''; }
+    const saved: string | undefined = GameDataManager.savedGames[gameId];
+    return typeof saved === 'string' ? saved : '';
   }
 
   static setSavedGame(gameId: string, payload: string): void {
-    if (payload.length > MAX_SAVED_GAME_LENGTH || (gameId !== '2048' && gameId !== 'sudoku')) {
+    if (gameId === '2048' || gameId === 'sudoku') {
+      if (payload.length > MAX_SAVED_GAME_LENGTH) {
+        hilog.error(0x0000, 'LittleGames', 'Rejected unsupported or oversized local game snapshot');
+        return;
+      }
+      if (GameDataManager.getSavedGame(gameId) === payload) { return; }
+      if (gameId === '2048') { GameDataManager.saved2048 = payload; }
+      else { GameDataManager.savedSudoku = payload; }
+      GameDataManager.savedGamesDirty = true;
+      GameDataManager.persistence.schedule();
+      return;
+    }
+    if (payload.length > MAX_GENERAL_SAVED_GAME_LENGTH || !isGameAvailable(gameId) ||
+      !GameDataManager.games.some((g: GameInfo): boolean => g.id === gameId)) {
       hilog.error(0x0000, 'LittleGames', 'Rejected unsupported or oversized local game snapshot');
       return;
     }
-    if (GameDataManager.getSavedGame(gameId) === payload) { return; }
-    if (gameId === '2048') { GameDataManager.saved2048 = payload; }
-    else { GameDataManager.savedSudoku = payload; }
+    const existing: string = GameDataManager.getSavedGame(gameId);
+    if (existing === payload) { return; }
+    if (payload.length === 0) {
+      const next: Record<string, string> = {};
+      const keys: string[] = Object.keys(GameDataManager.savedGames);
+      for (let i: number = 0; i < keys.length; i++) {
+        if (keys[i] !== gameId) { next[keys[i]] = GameDataManager.savedGames[keys[i]]; }
+      }
+      GameDataManager.savedGames = next;
+    } else {
+      GameDataManager.savedGames[gameId] = payload;
+    }
     GameDataManager.savedGamesDirty = true;
     GameDataManager.persistence.schedule();
+  }
+
+  static getSavedGameIds(): string[] {
+    const ids: string[] = [];
+    if (GameDataManager.saved2048.length > 0) { ids.push('2048'); }
+    if (GameDataManager.savedSudoku.length > 0) { ids.push('sudoku'); }
+    const keys: string[] = Object.keys(GameDataManager.savedGames);
+    for (let i: number = 0; i < keys.length; i++) {
+      const id: string = keys[i];
+      if (id !== '2048' && id !== 'sudoku' && isGameAvailable(id) && GameDataManager.savedGames[id].length > 0) {
+        ids.push(id);
+      }
+    }
+    return ids.sort((a: string, b: string): number => GameDataManager.lastPlayed(b) - GameDataManager.lastPlayed(a));
   }
 
   /** Clearing data invalidates snapshots held by an already-open game page. */
@@ -293,7 +545,417 @@ export class GameDataManager {
       GameDataManager.gameStarts[id] = count + 1;
       GameDataManager.gameStartsDirty = true;
     }
+    GameDataManager.recordPlayDate();
     GameDataManager.recordGamePlayed(id);
+  }
+
+  private static formatLocalDate(nowMs: number): string {
+    const d: Date = new Date(nowMs);
+    const y: string = d.getFullYear().toString();
+    const m: string = (d.getMonth() + 1).toString().padStart(2, '0');
+    const day: string = d.getDate().toString().padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  static recordPlayDate(nowMs: number = Date.now()): void {
+    const key: string = GameDataManager.formatLocalDate(nowMs);
+    if (!GameDataManager.playDates.includes(key)) {
+      GameDataManager.playDates.push(key);
+      GameDataManager.playDates.sort();
+      if (GameDataManager.playDates.length > MAX_PLAY_DATES) {
+        GameDataManager.playDates = GameDataManager.playDates.slice(GameDataManager.playDates.length - MAX_PLAY_DATES);
+      }
+      GameDataManager.playDatesDirty = true;
+      GameDataManager.persistence.schedule();
+    }
+  }
+
+  static getCurrentStreak(nowMs: number = Date.now()): number {
+    if (GameDataManager.playDates.length === 0) { return 0; }
+    const dateSet: Set<string> = new Set<string>(GameDataManager.playDates);
+    const d: Date = new Date(nowMs);
+    let cursor: Date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (!dateSet.has(GameDataManager.formatLocalDate(cursor.getTime()))) {
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+      if (!dateSet.has(GameDataManager.formatLocalDate(cursor.getTime()))) {
+        return 0;
+      }
+    }
+    let streak: number = 0;
+    while (dateSet.has(GameDataManager.formatLocalDate(cursor.getTime()))) {
+      streak++;
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  static getTotalPlayDays(): number {
+    return GameDataManager.playDates.length;
+  }
+
+  static recordDailyChallengeCompleted(dateKey: string, score: number): boolean {
+    if (!isValidDailyDateKey(dateKey) || !Number.isFinite(score) || score < 0) { return false; }
+    const safeScore: number = Math.min(1000000000, Math.floor(score));
+    const existing: number = GameDataManager.dailyChallenges[dateKey] ?? -1;
+    if (existing < 0 || safeScore > existing) {
+      GameDataManager.dailyChallenges[dateKey] = safeScore;
+      GameDataManager.dailyChallenges = GameDataManager.sanitizeDailyMap(GameDataManager.dailyChallenges);
+      GameDataManager.dailyChallengesDirty = true;
+    }
+    GameDataManager.recordPlayDate();
+    GameDataManager.persistence.schedule();
+    return true;
+  }
+
+  static isDailyChallengeCompleted(dateKey: string): boolean {
+    return GameDataManager.dailyChallenges[dateKey] !== undefined;
+  }
+
+  static getDailyChallengeDates(): string[] {
+    return Object.keys(GameDataManager.dailyChallenges).sort();
+  }
+
+  static getDailyChallengeRecords(): Record<string, number> {
+    const copy: Record<string, number> = {};
+    const keys: string[] = Object.keys(GameDataManager.dailyChallenges);
+    for (let i: number = 0; i < keys.length; i++) {
+      copy[keys[i]] = GameDataManager.dailyChallenges[keys[i]];
+    }
+    return copy;
+  }
+
+  static getDailyChallengeStreak(nowMs: number = Date.now()): number {
+    return dailyChallengeStreak(GameDataManager.getDailyChallengeDates(), GameDataManager.formatLocalDate(nowMs));
+  }
+
+  static exportBackupJson(includeSaves: boolean = true): string {
+    const highScores: Record<string, number> = {};
+    const playTimesMs: Record<string, number> = {};
+    for (let i: number = 0; i < GameDataManager.catalog.length; i++) {
+      const game: GameInfo = GameDataManager.catalog[i];
+      if (game.highScore > 0) { highScores[game.id] = game.highScore; }
+      if (game.playTimeMs > 0) { playTimesMs[game.id] = game.playTimeMs; }
+    }
+    const archivedScoreKeys: string[] = Object.keys(GameDataManager.archivedHighScores);
+    for (let i: number = 0; i < archivedScoreKeys.length; i++) {
+      const key: string = archivedScoreKeys[i];
+      if (GameDataManager.archivedHighScores[key] > 0) { highScores[key] = GameDataManager.archivedHighScores[key]; }
+    }
+    const archivedTimeKeys: string[] = Object.keys(GameDataManager.archivedPlayTimesMs);
+    for (let i: number = 0; i < archivedTimeKeys.length; i++) {
+      const key: string = archivedTimeKeys[i];
+      if (GameDataManager.archivedPlayTimesMs[key] > 0) { playTimesMs[key] = GameDataManager.archivedPlayTimesMs[key]; }
+    }
+    const gameStarts: Record<string, number> = {};
+    const startKeys: string[] = Object.keys(GameDataManager.gameStarts);
+    for (let i: number = 0; i < startKeys.length; i++) {
+      const key: string = startKeys[i];
+      if (GameDataManager.gameStarts[key] > 0) { gameStarts[key] = GameDataManager.gameStarts[key]; }
+    }
+    const modeRecords: Record<string, number> = {};
+    const modeKeys: string[] = Object.keys(GameDataManager.modeRecords);
+    for (let i: number = 0; i < modeKeys.length; i++) {
+      modeRecords[modeKeys[i]] = GameDataManager.modeRecords[modeKeys[i]];
+    }
+    const lastPlayedAt: Record<string, number> = {};
+    const lastKeys: string[] = Object.keys(GameDataManager.lastPlayedAtByGame);
+    for (let i: number = 0; i < lastKeys.length; i++) {
+      lastPlayedAt[lastKeys[i]] = GameDataManager.lastPlayedAtByGame[lastKeys[i]];
+    }
+    const settingsCopy: Record<string, boolean | string | number> = {};
+    const settingsKeys: string[] = Object.keys(GameDataManager.settings);
+    for (let i: number = 0; i < settingsKeys.length; i++) {
+      settingsCopy[settingsKeys[i]] = GameDataManager.settings[settingsKeys[i]];
+    }
+    const payload: BackupPayload = {
+      version: 1,
+      app: 'LittleGames',
+      exportedAt: Date.now(),
+      highScores: highScores,
+      playTimesMs: playTimesMs,
+      gameStarts: gameStarts,
+      modeRecords: modeRecords,
+      playedGames: GameDataManager.playedGameIds.slice(),
+      recentGames: GameDataManager.recentGameIds.slice(),
+      lastPlayedAt: lastPlayedAt,
+      favorites: GameDataManager.favoriteGameIds.slice(),
+      playDates: GameDataManager.playDates.slice(),
+      dailyChallenges: GameDataManager.getDailyChallengeRecords(),
+      settings: settingsCopy
+    };
+    if (includeSaves) {
+      const saves: Record<string, string> = {};
+      if (GameDataManager.saved2048.length > 0) { saves['2048'] = GameDataManager.saved2048; }
+      if (GameDataManager.savedSudoku.length > 0) { saves['sudoku'] = GameDataManager.savedSudoku; }
+      const saveKeys: string[] = Object.keys(GameDataManager.savedGames);
+      for (let i: number = 0; i < saveKeys.length; i++) {
+        const key: string = saveKeys[i];
+        if (GameDataManager.savedGames[key].length > 0) { saves[key] = GameDataManager.savedGames[key]; }
+      }
+      payload.savedGames = saves;
+    }
+    return JSON.stringify(payload);
+  }
+
+  static importBackupJson(raw: string): BackupImportResult {
+    if (raw.length === 0 || raw.length > MAX_BACKUP_JSON_LENGTH) {
+      return new BackupImportResult(false, 'too_large', 0, 0, 0);
+    }
+    let parsed: BackupPayload;
+    try {
+      parsed = JSON.parse(raw) as BackupPayload;
+    } catch (e) {
+      return new BackupImportResult(false, 'invalid_json', 0, 0, 0);
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) ||
+      parsed.version !== 1 || parsed.app !== 'LittleGames') {
+      return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+    }
+
+    const stagedScores: Record<string, number> = {};
+    const stagedArchivedScores: Record<string, number> = {};
+    const stagedTimes: Record<string, number> = {};
+    const stagedArchivedTimes: Record<string, number> = {};
+    const stagedStarts: Record<string, number> = {};
+    const stagedModes: Record<string, number> = {};
+    const stagedPlayed: string[] = [];
+    const stagedRecent: string[] = [];
+    const stagedLastPlayed: Record<string, number> = {};
+    const stagedFavorites: string[] = [];
+    const stagedPlayDates: string[] = [];
+    let stagedDaily: Record<string, number> = {};
+    const stagedSettings: Record<string, boolean | string | number> = {
+      'hapticsEnabled': true, 'soundEnabled': true, 'soundVolume': GameSound.DEFAULT_VOLUME, 'themeMode': 'system', 'defaultDifficulty': 'normal',
+      'rememberDifficulty': false, 'confirmExitEnabled': true
+    };
+    let stagedSaved2048: string = '';
+    let stagedSavedSudoku: string = '';
+    const stagedSavedGames: Record<string, string> = {};
+    const touchedGames: Set<string> = new Set<string>();
+
+    if (parsed.highScores !== undefined) {
+      if (parsed.highScores === null || typeof parsed.highScores !== 'object' || Array.isArray(parsed.highScores)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      const keys: string[] = Object.keys(parsed.highScores);
+      for (let i: number = 0; i < keys.length; i++) {
+        const id: string = keys[i];
+        const v: number | undefined = parsed.highScores[id];
+        if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !GameDataManager.validHighScore(v)) { continue; }
+        if (GameDataManager.findCatalogGame(id) !== undefined) { stagedScores[id] = Math.floor(v); }
+        else { stagedArchivedScores[id] = Math.floor(v); }
+        if (v > 0) { touchedGames.add(id); }
+      }
+    }
+    if (parsed.playTimesMs !== undefined) {
+      if (parsed.playTimesMs === null || typeof parsed.playTimesMs !== 'object' || Array.isArray(parsed.playTimesMs)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      const keys: string[] = Object.keys(parsed.playTimesMs);
+      for (let i: number = 0; i < keys.length; i++) {
+        const id: string = keys[i];
+        const v: number | undefined = parsed.playTimesMs[id];
+        if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > Number.MAX_SAFE_INTEGER) { continue; }
+        const floored: number = Math.floor(v);
+        if (GameDataManager.findCatalogGame(id) !== undefined) { stagedTimes[id] = floored; }
+        else { stagedArchivedTimes[id] = floored; }
+        if (floored > 0) { touchedGames.add(id); }
+      }
+    }
+    if (parsed.gameStarts !== undefined) {
+      if (parsed.gameStarts === null || typeof parsed.gameStarts !== 'object' || Array.isArray(parsed.gameStarts)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      const keys: string[] = Object.keys(parsed.gameStarts);
+      for (let i: number = 0; i < keys.length; i++) {
+        const id: string = keys[i];
+        const v: number | undefined = parsed.gameStarts[id];
+        if (GameDataManager.isKnownGameId(id) && typeof v === 'number' && Number.isSafeInteger(v) && v >= 1) {
+          stagedStarts[id] = v;
+        }
+      }
+    }
+    if (parsed.modeRecords !== undefined) {
+      if (parsed.modeRecords === null || typeof parsed.modeRecords !== 'object' || Array.isArray(parsed.modeRecords)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      const keys: string[] = Object.keys(parsed.modeRecords);
+      for (let i: number = 0; i < keys.length; i++) {
+        const key: string = keys[i];
+        const v: number | undefined = parsed.modeRecords[key];
+        if (key.length > 0 && key.length <= 80 && typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 1000000000) {
+          stagedModes[key] = v;
+        }
+      }
+    }
+    if (parsed.playedGames !== undefined) {
+      if (!Array.isArray(parsed.playedGames)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
+      for (let i: number = 0; i < parsed.playedGames.length; i++) {
+        const id: string = parsed.playedGames[i];
+        if (typeof id === 'string' && GameDataManager.isKnownGameId(id) && !stagedPlayed.includes(id)) {
+          stagedPlayed.push(id);
+        }
+      }
+    }
+    if (parsed.recentGames !== undefined) {
+      if (!Array.isArray(parsed.recentGames)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
+      for (let i: number = 0; i < parsed.recentGames.length; i++) {
+        const id: string = parsed.recentGames[i];
+        if (typeof id === 'string' && GameDataManager.isKnownGameId(id) && !stagedRecent.includes(id)) {
+          stagedRecent.push(id);
+          if (!stagedPlayed.includes(id)) { stagedPlayed.push(id); }
+        }
+      }
+    }
+    if (parsed.lastPlayedAt !== undefined) {
+      if (parsed.lastPlayedAt === null || typeof parsed.lastPlayedAt !== 'object' || Array.isArray(parsed.lastPlayedAt)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      const keys: string[] = Object.keys(parsed.lastPlayedAt);
+      for (let i: number = 0; i < keys.length; i++) {
+        const id: string = keys[i];
+        const v: number | undefined = parsed.lastPlayedAt[id];
+        if (GameDataManager.isKnownGameId(id) && typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= MAX_DATE_TIMESTAMP_MS) {
+          stagedLastPlayed[id] = Math.floor(v);
+        }
+      }
+    }
+    if (parsed.favorites !== undefined) {
+      if (!Array.isArray(parsed.favorites)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
+      for (let i: number = 0; i < parsed.favorites.length; i++) {
+        const id: string = parsed.favorites[i];
+        if (typeof id === 'string' && isGameAvailable(id) &&
+          GameDataManager.games.some((g: GameInfo): boolean => g.id === id) &&
+          !stagedFavorites.includes(id)) {
+          stagedFavorites.push(id);
+        }
+      }
+    }
+    if (parsed.playDates !== undefined) {
+      if (!Array.isArray(parsed.playDates)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
+      for (let i: number = 0; i < parsed.playDates.length; i++) {
+        const key: string = parsed.playDates[i];
+        if (typeof key === 'string' && isValidDailyDateKey(key) && !stagedPlayDates.includes(key)) {
+          stagedPlayDates.push(key);
+        }
+      }
+      stagedPlayDates.sort();
+    }
+    if (parsed.dailyChallenges !== undefined) {
+      if (parsed.dailyChallenges === null || typeof parsed.dailyChallenges !== 'object' || Array.isArray(parsed.dailyChallenges)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      stagedDaily = GameDataManager.sanitizeDailyMap(parsed.dailyChallenges);
+    }
+    if (parsed.settings !== undefined) {
+      if (parsed.settings === null || typeof parsed.settings !== 'object' || Array.isArray(parsed.settings)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      const keys: string[] = Object.keys(parsed.settings);
+      for (let i: number = 0; i < keys.length; i++) {
+        const key: string = keys[i];
+        const value: boolean | string | number | undefined = parsed.settings[key];
+        if (key.length === 0 || key.length > 64) { continue; }
+        if (typeof value === 'boolean') { stagedSettings[key] = value; }
+        else if (typeof value === 'string' && value.length <= 64) { stagedSettings[key] = value; }
+        else if (key === 'soundVolume' && typeof value === 'number' && Number.isFinite(value) &&
+          value >= GameSound.MIN_VOLUME && value <= GameSound.MAX_VOLUME) {
+          stagedSettings.soundVolume = GameSound.normalizeVolume(value);
+        }
+      }
+    }
+    let importedSaves: number = 0;
+    if (parsed.savedGames !== undefined) {
+      if (parsed.savedGames === null || typeof parsed.savedGames !== 'object' || Array.isArray(parsed.savedGames)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      const keys: string[] = Object.keys(parsed.savedGames);
+      for (let i: number = 0; i < keys.length; i++) {
+        const id: string = keys[i];
+        const payloadStr: string | undefined = parsed.savedGames[id];
+        if (typeof payloadStr !== 'string' || payloadStr.length === 0) { continue; }
+        if (id === '2048' && payloadStr.length <= MAX_SAVED_GAME_LENGTH) {
+          stagedSaved2048 = payloadStr; importedSaves++;
+        } else if (id === 'sudoku' && payloadStr.length <= MAX_SAVED_GAME_LENGTH) {
+          stagedSavedSudoku = payloadStr; importedSaves++;
+        } else if (isGameAvailable(id) && payloadStr.length <= MAX_GENERAL_SAVED_GAME_LENGTH &&
+          GameDataManager.games.some((g: GameInfo): boolean => g.id === id)) {
+          stagedSavedGames[id] = payloadStr; importedSaves++;
+        }
+      }
+    }
+
+    // Atomic commit after full validation.
+    [KEY_HIGH_SCORES, KEY_MODE_RECORDS, KEY_PLAY_TIMES, KEY_GAME_STARTS, KEY_PLAYED_GAMES,
+      KEY_SETTINGS, KEY_RECENT_GAMES, KEY_LAST_PLAYED_AT, KEY_SAVED_2048, KEY_SAVED_SUDOKU,
+      KEY_SAVED_GAMES, KEY_FAVORITE_GAMES, KEY_PLAY_DATES, KEY_DAILY_CHALLENGES].forEach((key: string) => {
+      GameDataManager.persistence.allowOverwrite(key);
+    });
+    for (let i: number = 0; i < GameDataManager.catalog.length; i++) {
+      const g: GameInfo = GameDataManager.catalog[i];
+      g.highScore = stagedScores[g.id] ?? 0;
+      g.playTimeMs = stagedTimes[g.id] ?? 0;
+    }
+    GameDataManager.archivedHighScores = stagedArchivedScores;
+    GameDataManager.archivedPlayTimesMs = stagedArchivedTimes;
+    GameDataManager.gameStarts = stagedStarts;
+    GameDataManager.gameStartsDirty = true;
+    GameDataManager.modeRecords = stagedModes;
+    GameDataManager.modeRecordsDirty = true;
+    GameDataManager.playedGameIds = stagedPlayed;
+    GameDataManager.recentGameIds = stagedRecent;
+    GameDataManager.lastPlayedAtByGame = stagedLastPlayed;
+    GameDataManager.favoriteGameIds = stagedFavorites;
+    GameDataManager.favoritesDirty = true;
+    GameDataManager.playDates = stagedPlayDates.length > MAX_PLAY_DATES
+      ? stagedPlayDates.slice(stagedPlayDates.length - MAX_PLAY_DATES) : stagedPlayDates;
+    GameDataManager.playDatesDirty = true;
+    GameDataManager.dailyChallenges = stagedDaily;
+    GameDataManager.dailyChallengesDirty = true;
+    GameDataManager.settings = stagedSettings;
+    GameDataManager.saved2048 = stagedSaved2048;
+    GameDataManager.savedSudoku = stagedSavedSudoku;
+    GameDataManager.savedGames = stagedSavedGames;
+    GameDataManager.savedGamesDirty = true;
+    GameDataManager.savedGameRevision++;
+    gameSound.setEnabled(GameDataManager.getSetting('soundEnabled', true));
+    gameSound.setVolume(GameDataManager.getSoundVolume());
+    GameDataManager.persistence.flushNow(true);
+    return new BackupImportResult(true, '', touchedGames.size, Object.keys(stagedDaily).length, importedSaves);
+  }
+
+  static isFavorite(id: string): boolean {
+    return GameDataManager.favoriteGameIds.includes(id);
+  }
+
+  static getFavoriteGameIds(): string[] {
+    return GameDataManager.favoriteGameIds.filter((id: string): boolean => isGameAvailable(id));
+  }
+
+  static getFavoriteGames(): GameInfo[] {
+    const result: GameInfo[] = [];
+    for (let i = 0; i < GameDataManager.favoriteGameIds.length; i++) {
+      const game: GameInfo | undefined = GameDataManager.getGameById(GameDataManager.favoriteGameIds[i]);
+      if (game !== undefined) { result.push(game); }
+    }
+    return result;
+  }
+
+  static toggleFavorite(id: string): boolean {
+    if (!isGameAvailable(id) || !GameDataManager.games.some((g: GameInfo): boolean => g.id === id)) {
+      return false;
+    }
+    const existingIdx: number = GameDataManager.favoriteGameIds.indexOf(id);
+    if (existingIdx >= 0) {
+      GameDataManager.favoriteGameIds = GameDataManager.favoriteGameIds.filter((item: string): boolean => item !== id);
+      GameDataManager.favoritesDirty = true;
+      GameDataManager.persistence.schedule();
+      return false;
+    }
+    GameDataManager.favoriteGameIds = [id].concat(GameDataManager.favoriteGameIds);
+    GameDataManager.favoritesDirty = true;
+    GameDataManager.persistence.schedule();
+    return true;
   }
 
   static getPlayCount(id: string): number {
@@ -458,15 +1120,20 @@ export class GameDataManager {
   }
   static archivedModeScore(mode: string): number {
     const game: GameInfo | undefined = GameDataManager.catalog.find((item: GameInfo) => item.id === mode);
-    return game?.highScore ?? 0;
+    if (game !== undefined) { return game.highScore; }
+    return GameDataManager.archivedHighScores[mode] ?? 0;
   }
   static recordMode(mode: string, difficulty: string, score: number, elapsedMs: number = 0): void {
+    if (!Number.isFinite(score) || score < 0 || score > 1000000000) { return; }
+    const safeScore: number = Math.floor(score);
     const key: string = mode + ':' + difficulty;
-    GameDataManager.modeRecords[key + ':score'] = Math.max(score, GameDataManager.getModeScore(mode, difficulty));
-    if (elapsedMs > 0) {
+    GameDataManager.modeRecords[key + ':score'] = Math.max(safeScore, GameDataManager.getModeScore(mode, difficulty));
+    if (Number.isFinite(elapsedMs) && elapsedMs > 0 && elapsedMs <= 1000000000) {
+      const safeElapsed: number = Math.floor(elapsedMs);
       const best: number = GameDataManager.getModeTime(mode, difficulty);
-      GameDataManager.modeRecords[key + ':time'] = best === 0 ? elapsedMs : Math.min(best, elapsedMs);
+      GameDataManager.modeRecords[key + ':time'] = best === 0 ? safeElapsed : Math.min(best, safeElapsed);
     }
+    GameDataManager.modeRecordsDirty = true;
     GameDataManager.persistence.schedule();
   }
 
@@ -508,7 +1175,8 @@ export class GameDataManager {
   static clearPlayData(): void {
     // 用户明确清空战绩时才允许替换读取失败的战绩字段；偏好设置继续保留。
     [KEY_HIGH_SCORES, KEY_MODE_RECORDS, KEY_PLAY_TIMES, KEY_GAME_STARTS, KEY_PLAYED_GAMES,
-      KEY_RECENT_GAMES, KEY_LAST_PLAYED_AT, KEY_SAVED_2048, KEY_SAVED_SUDOKU].forEach((key: string) => {
+      KEY_RECENT_GAMES, KEY_LAST_PLAYED_AT, KEY_SAVED_2048, KEY_SAVED_SUDOKU, KEY_SAVED_GAMES, KEY_PLAY_DATES,
+      KEY_DAILY_CHALLENGES].forEach((key: string) => {
       GameDataManager.persistence.allowOverwrite(key);
     });
     GameDataManager.modeRecords = {};
@@ -517,13 +1185,26 @@ export class GameDataManager {
       GameDataManager.catalog[i].highScore = 0;
       GameDataManager.catalog[i].playTimeMs = 0;
     }
+    const archivedScoreKeys: string[] = Object.keys(GameDataManager.archivedHighScores);
+    for (let i = 0; i < archivedScoreKeys.length; i++) {
+      GameDataManager.archivedHighScores[archivedScoreKeys[i]] = 0;
+    }
+    const archivedTimeKeys: string[] = Object.keys(GameDataManager.archivedPlayTimesMs);
+    for (let i = 0; i < archivedTimeKeys.length; i++) {
+      GameDataManager.archivedPlayTimesMs[archivedTimeKeys[i]] = 0;
+    }
     GameDataManager.recentGameIds = [];
     GameDataManager.playedGameIds = [];
     GameDataManager.gameStarts = {};
     GameDataManager.gameStartsDirty = true;
+    GameDataManager.playDates = [];
+    GameDataManager.playDatesDirty = true;
+    GameDataManager.dailyChallenges = {};
+    GameDataManager.dailyChallengesDirty = true;
     GameDataManager.lastPlayedAtByGame = {};
     GameDataManager.saved2048 = '';
     GameDataManager.savedSudoku = '';
+    GameDataManager.savedGames = {};
     GameDataManager.savedGamesDirty = true;
     GameDataManager.savedGameRevision++;
     GameDataManager.persistence.flushNow(true);

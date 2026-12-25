@@ -2,6 +2,7 @@ import { PageDestination } from '../../components/PageDestination';
 import { resolveString } from '../../common/I18nUtils';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
+import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
 /**
  * 2048 —— View 层（展示与动画）
  *
@@ -21,6 +22,7 @@ import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { range } from '../../common/Range';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
+import { GameKeyAction, mapGameKey } from '../../common/GameKeyMapper';
 import { Game2048ViewModel } from '../../viewmodel/Game2048ViewModel';
 
 const SIZE = 4;
@@ -80,13 +82,20 @@ export struct Game2048Page {
       this.a11yTileFormat = resolveString($r('app.string.a11y_2048_tile_format'), context);
     }
     GameLifecycleBus.attach(this.viewModel);
-    const continued: boolean = GameSessionTransfer.restore(this.viewModel);
-    if (continued || this.viewModel.offerSavedGame()) {
+    const daily: DailyChallengeSpec | null = dailyChallengeSession.take('2048');
+    if (daily !== null) {
+      this.viewModel.startDailyChallenge(daily);
       this.rebuildTiles(false);
-      if (widgetLaunch.takeResume('2048')) { this.viewModel.continueSavedGame(); }
-      if (continued) { this.viewModel.saveCurrentGame(); }
     } else {
-      this.startGame();
+      const continued: boolean = GameSessionTransfer.restore(this.viewModel);
+      if (continued || this.viewModel.offerSavedGame()) {
+        this.rebuildTiles(false);
+        if (widgetLaunch.takeResume('2048')) { this.viewModel.continueSavedGame(); }
+        if (continued) { this.viewModel.saveCurrentGame(); }
+      } else {
+        widgetLaunch.takeResume('2048');
+        this.startGame();
+      }
     }
     this.playTimeStateChanged();
   }
@@ -252,6 +261,20 @@ export struct Game2048Page {
     return $r('app.color.tile_text_high');
   }
 
+  handleKeyEvent(event: KeyEvent): boolean {
+    if (event.type !== KeyType.Down) { return false; }
+    const action: GameKeyAction = mapGameKey(event.keyCode);
+    if (action === GameKeyAction.LEFT) { this.swipe(() => { return this.viewModel.swipeLeft(); }); return true; }
+    if (action === GameKeyAction.RIGHT) { this.swipe(() => { return this.viewModel.swipeRight(); }); return true; }
+    if (action === GameKeyAction.UP) { this.swipe(() => { return this.viewModel.swipeUp(); }); return true; }
+    if (action === GameKeyAction.DOWN) { this.swipe(() => { return this.viewModel.swipeDown(); }); return true; }
+    if (action === GameKeyAction.UNDO) {
+      if (this.viewModel.undo()) { this.rebuildTiles(false); }
+      return true;
+    }
+    return false;
+  }
+
   /** 方块隐式动画参数：位移/缩放/底色变化都由它插值 */
   getTileAnimation(): AnimateParam {
     return {
@@ -283,7 +306,16 @@ export struct Game2048Page {
         .linearGradient({ angle: 180, colors: [[SemanticColors.gradientScreen[0], 0], [SemanticColors.gradientScreen[1], 0.5], [SemanticColors.gradientScreen[2], 1]] })
 
       Column() {
-
+        if (this.viewModel.dailyChallengeDate.length > 0) {
+          Text(this.viewModel.dailyChallengeCompleted
+            ? $r('app.string.daily_challenge_pill_done', this.viewModel.dailyChallengeDate)
+            : $r('app.string.daily_challenge_pill_score', this.viewModel.dailyChallengeDate, this.viewModel.dailyTargetScore))
+            .fontSize(FontTokens.sizeCaption).fontWeight(FontWeight.Medium)
+            .fontColor(this.viewModel.dailyChallengeCompleted ? SemanticColors.successText : SemanticColors.primary)
+            .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+            .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.full)
+            .margin({ top: SpacingTokens.xs }).id('2048-daily-pill')
+        }
 
         if (this.viewModel.saveRestoreFailed) {
           Text($r('app.string.save_restore_failed'))
@@ -345,7 +377,7 @@ export struct Game2048Page {
               .backgroundColor(this.getCellBg(tile.value))
             }, (tile: TileData) => tile.id.toString())
             }
-            .width(this.innerSize()).height(this.innerSize())
+            .width(this.innerSize()).height(this.innerSize()).renderGroup(true)
           }
           .width(this.boardSize).height(this.boardSize)
           .id('2048-board')
@@ -365,8 +397,20 @@ export struct Game2048Page {
                 this.swipe(() => { return dy > 0 ? this.viewModel.swipeDown() : this.viewModel.swipeUp(); });
               }
             }))
-          Text($r('app.string.game2048_swipe_hint')).fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.textSecondary)
-            .margin({ top: SpacingTokens.sm })
+          Row({ space: SpacingTokens.md }) {
+            Text($r('app.string.game2048_swipe_hint')).fontSize(FontTokens.sizeCaption).fontColor(SemanticColors.textSecondary)
+            Button($r('app.string.sudoku_undo'))
+              .id('2048-undo')
+              .type(ButtonType.Normal)
+              .constraintSize({ minHeight: 36 })
+              .padding({ left: SpacingTokens.md, right: SpacingTokens.md })
+              .borderRadius(RadiusTokens.full)
+              .fontSize(FontTokens.sizeCaption)
+              .fontColor(SemanticColors.primary)
+              .backgroundColor(SemanticColors.selectionSurface)
+              .enabled(this.viewModel.canUndo && !this.viewModel.resumePending && !this.viewModel.milestoneOpen)
+              .onClick(() => { if (this.viewModel.undo()) { this.rebuildTiles(false); } })
+          }.margin({ top: SpacingTokens.sm }).alignItems(VerticalAlign.Center)
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
         .onAreaChange((oldValue: Area, newValue: Area) => { this.updateBoardSize(newValue); })
@@ -382,6 +426,17 @@ export struct Game2048Page {
           onConfirm: () => { this.viewModel.continueSavedGame(); this.playTimeStateChanged(); },
           onCancel: () => { this.startGame(); }
         }).id('2048-save-prompt')
+      }
+
+      if (this.viewModel.milestoneOpen && !this.viewModel.resumePending) {
+        ExitConfirmDialog({
+          title: $r('app.string.game2048_milestone_title'),
+          description: $r('app.string.game2048_milestone_desc'),
+          confirmText: $r('app.string.game2048_keep_playing'),
+          cancelText: $r('app.string.result_play_again'),
+          onConfirm: () => { this.viewModel.dismissMilestone(); },
+          onCancel: () => { this.startGame(); }
+        }).id('2048-milestone-prompt')
       }
 
       if (this.viewModel.status !== GameStatus.PLAYING && !this.viewModel.resumePending) {
@@ -404,13 +459,14 @@ export struct Game2048Page {
         ExitConfirmDialog({
           description: $r('app.string.save_exit_desc'),
           onConfirm: () => {
-            this.viewModel.dismissExitConfirm();
             this.pathStack.pop();
           },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })
       }
     }.width('100%').height('100%')
+      .focusable(true).defaultFocus(true)
+      .onKeyEvent((event: KeyEvent): boolean => { return this.handleKeyEvent(event); })
   }
 
   build() {

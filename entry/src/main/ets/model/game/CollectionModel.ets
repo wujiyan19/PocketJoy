@@ -1,10 +1,135 @@
-import { RandomSource, RealRandom } from './RandomSource';
+import { RandomSource, RealRandom, SeededRandom } from './RandomSource';
 import { sameNumbers, snapshotNumbers } from './SnapshotArrays';
 
+function maskClue(mask: number, cols: number): number {
+  let packed: number = 0;
+  let run: number = 0;
+  for (let i: number = 0; i < cols; i++) {
+    if (((mask >> i) & 1) === 1) { run++; }
+    else if (run > 0) { packed = packed * 8 + run; run = 0; }
+  }
+  if (run > 0) { packed = packed * 8 + run; }
+  return packed;
+}
+
+/** Pure bitmask Nonogram line deduction (zero heap allocations inside the inner loop). */
+export function isDeducibleNonogram(target: number[], cols: number): boolean {
+  if (cols <= 0 || cols > 6 || target.length !== cols * cols) { return false; }
+  const fullMask: number = (1 << cols) - 1;
+  const rowMasks: number[][] = [];
+  const colMasks: number[][] = [];
+  for (let r: number = 0; r < cols; r++) {
+    let rowBits: number = 0;
+    let colBits: number = 0;
+    for (let i: number = 0; i < cols; i++) {
+      if (target[r * cols + i] === 1) { rowBits |= (1 << i); }
+      if (target[i * cols + r] === 1) { colBits |= (1 << i); }
+    }
+    const rClue: number = maskClue(rowBits, cols);
+    const cClue: number = maskClue(colBits, cols);
+    const rList: number[] = [];
+    const cList: number[] = [];
+    for (let mask: number = 0; mask <= fullMask; mask++) {
+      if (maskClue(mask, cols) === rClue) { rList.push(mask); }
+      if (maskClue(mask, cols) === cClue) { cList.push(mask); }
+    }
+    rowMasks.push(rList);
+    colMasks.push(cList);
+  }
+  const knownOne: number[] = new Array<number>(cols).fill(0);
+  const knownZero: number[] = new Array<number>(cols).fill(0);
+  for (let pass: number = 0; pass < cols * cols; pass++) {
+    let changed: boolean = false;
+    for (let r: number = 0; r < cols; r++) {
+      const mustOne: number = knownOne[r];
+      const mustZero: number = knownZero[r];
+      let allOne: number = fullMask;
+      let allZero: number = fullMask;
+      let count: number = 0;
+      const list: number[] = rowMasks[r];
+      for (let i: number = 0; i < list.length; i++) {
+        const m: number = list[i];
+        if ((m & mustOne) === mustOne && (m & mustZero) === 0) {
+          allOne &= m;
+          allZero &= (~m) & fullMask;
+          count++;
+        }
+      }
+      if (count === 0) { return false; }
+      const nextOne: number = mustOne | allOne;
+      const nextZero: number = mustZero | allZero;
+      if (nextOne !== mustOne || nextZero !== mustZero) {
+        knownOne[r] = nextOne;
+        knownZero[r] = nextZero;
+        changed = true;
+      }
+    }
+    for (let c: number = 0; c < cols; c++) {
+      let mustOne: number = 0;
+      let mustZero: number = 0;
+      const bit: number = 1 << c;
+      for (let r: number = 0; r < cols; r++) {
+        if ((knownOne[r] & bit) !== 0) { mustOne |= (1 << r); }
+        if ((knownZero[r] & bit) !== 0) { mustZero |= (1 << r); }
+      }
+      let allOne: number = fullMask;
+      let allZero: number = fullMask;
+      let count: number = 0;
+      const list: number[] = colMasks[c];
+      for (let i: number = 0; i < list.length; i++) {
+        const m: number = list[i];
+        if ((m & mustOne) === mustOne && (m & mustZero) === 0) {
+          allOne &= m;
+          allZero &= (~m) & fullMask;
+          count++;
+        }
+      }
+      if (count === 0) { return false; }
+      for (let r: number = 0; r < cols; r++) {
+        const rBit: number = 1 << r;
+        if ((allOne & rBit) !== 0 && (knownOne[r] & bit) === 0) {
+          knownOne[r] |= bit;
+          changed = true;
+        } else if ((allZero & rBit) !== 0 && (knownZero[r] & bit) === 0) {
+          knownZero[r] |= bit;
+          changed = true;
+        }
+      }
+    }
+    let complete: boolean = true;
+    for (let r: number = 0; r < cols; r++) {
+      if ((knownOne[r] | knownZero[r]) !== fullMask) { complete = false; break; }
+    }
+    if (complete) { return true; }
+    if (!changed) { return false; }
+  }
+  return false;
+}
+
+export function generateNonogramTarget(level: number, seed: number): number[] {
+  const cols: number = 4 + level;
+  const rng: SeededRandom = new SeededRandom(seed);
+  const size: number = cols * cols;
+  for (let attempt: number = 0; attempt < 80; attempt++) {
+    const target: number[] = new Array<number>(size);
+    let hasFilled: boolean = false;
+    for (let i: number = 0; i < size; i++) {
+      const v: number = Math.floor(rng.next() * 5) < 3 ? 1 : 0;
+      target[i] = v;
+      if (v === 1) { hasFilled = true; }
+    }
+    if (hasFilled && isDeducibleNonogram(target, cols)) { return target; }
+  }
+  const fallback: number[] = new Array<number>(size);
+  for (let i: number = 0; i < size; i++) {
+    fallback[i] = Math.floor(i / cols) === 0 || i % cols === 0 ? 1 : 0;
+  }
+  return fallback;
+}
+
 /** Original implementations of traditional boards and generated exercises. No external levels/assets. */
-export const COLLECTION_IDS: string[] = ['tictactoe', 'gomoku', 'reversi', 'fourline', 'nim',
-  'lights', 'flood', 'maze', 'hanoi', 'peg', 'nonogram', 'arithmetic', 'compare', 'sequence',
-  'binary', 'targetsum', 'schulte', 'memorysequence', 'missing', 'reaction'];
+export const COLLECTION_IDS: string[] = ['lights', 'flood', 'maze', 'hanoi', 'peg', 'nonogram',
+  'arithmetic', 'compare', 'sequence', 'binary', 'targetsum', 'schulte', 'memorysequence', 'reaction'];
 
 export class CollectionState {
   id: string = '';
@@ -66,13 +191,7 @@ export class CollectionModel {
     this.state = new CollectionState();
     const s: CollectionState = this.state;
     s.id = id; s.level = level;
-    if (id === 'tictactoe' || id === 'gomoku' || id === 'fourline' || id === 'reversi') {
-      s.cols = id === 'gomoku' ? 9 : id === 'fourline' ? 7 : id === 'reversi' ? 6 : 3;
-      s.board = new Array<number>(s.cols * (id === 'fourline' ? 6 : s.cols)).fill(0);
-      if (id === 'reversi') { s.board[14] = 1; s.board[21] = 1; s.board[15] = 2; s.board[20] = 2; }
-    } else if (id === 'nim') {
-      s.board = [12 + level * 5]; s.choices = [1, 2, 3];
-    } else if (id === 'lights') {
+    if (id === 'lights') {
       s.cols = 3 + level; s.board = new Array<number>(s.cols * s.cols).fill(0);
       for (let i = 0; i < 6 + level * 3; i++) { this.toggle(this.random(s.board.length)); }
       if (s.board.every((v: number) => v === 0)) { this.toggle(0); }
@@ -118,7 +237,7 @@ export class CollectionModel {
       this.expandPeg(4 + level * 3, new Set<string>());
     } else if (id === 'nonogram') {
       s.variant = 1;
-      s.cols = 4 + level; s.board = new Array<number>(s.cols * s.cols).fill(0);
+      s.cols = 4 + s.level; s.board = new Array<number>(s.cols * s.cols).fill(0);
       for (let attempt: number = 0; attempt < 80; attempt++) {
         s.target = s.board.map(() => this.random(5) < 3 ? 1 : 0);
         if (s.target.includes(1) && this.deducibleNonogram()) { break; }
@@ -137,8 +256,7 @@ export class CollectionModel {
     } else { this.question(); }
   }
 
-  isDuel(): boolean { return ['tictactoe', 'gomoku', 'fourline', 'reversi', 'nim'].includes(this.state.id); }
-  isQuiz(): boolean { return ['arithmetic', 'compare', 'sequence', 'binary', 'targetsum', 'missing'].includes(this.state.id); }
+  isQuiz(): boolean { return ['arithmetic', 'compare', 'sequence', 'binary', 'targetsum'].includes(this.state.id); }
   private finish(win: boolean): void {
     const s: CollectionState = this.state;
     s.outcome = win ? 1 : 2;
@@ -214,68 +332,11 @@ export class CollectionModel {
     }
     failed.add(key); return false;
   }
-  private lineWin(at: number, player: number): boolean {
-    const s: CollectionState = this.state; const needed: number = s.id === 'gomoku' ? 5 : s.id === 'fourline' ? 4 : 3;
-    const dr: number[] = [0, 1, 1, 1]; const dc: number[] = [1, 0, 1, -1];
-    for (let d = 0; d < 4; d++) {
-      let count: number = 1;
-      for (let sign = -1; sign <= 1; sign += 2) {
-        let r: number = Math.floor(at / s.cols) + dr[d] * sign; let c: number = at % s.cols + dc[d] * sign;
-        while (r >= 0 && c >= 0 && c < s.cols && r < s.board.length / s.cols && s.board[r * s.cols + c] === player) {
-          count++; r += dr[d] * sign; c += dc[d] * sign;
-        }
-      }
-      if (count >= needed) { return true; }
-    }
-    return false;
-  }
-  flips(at: number, player: number): number[] {
-    const s: CollectionState = this.state; const result: number[] = [];
-    if (s.board[at] !== 0) { return result; }
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (dr === 0 && dc === 0) { continue; }
-        let r: number = Math.floor(at / s.cols) + dr; let c: number = at % s.cols + dc;
-        const line: number[] = [];
-        while (r >= 0 && c >= 0 && r < s.cols && c < s.cols && s.board[r * s.cols + c] === 3 - player) {
-          line.push(r * s.cols + c); r += dr; c += dc;
-        }
-        if (r >= 0 && c >= 0 && r < s.cols && c < s.cols && s.board[r * s.cols + c] === player) { result.push(...line); }
-      }
-    }
-    return result;
-  }
-  private canFlip(player: number): boolean {
-    for (let i = 0; i < this.state.board.length; i++) { if (this.flips(i, player).length > 0) { return true; } }
-    return false;
-  }
-
   tap(index: number, now: number = Date.now()): void {
     const s: CollectionState = this.state;
     if (s.outcome !== 0 || !Number.isInteger(index) || index < 0 || index >= s.board.length) { return; }
     if (s.id === 'reaction') { this.react(now); return; }
-    if (s.id === 'tictactoe' || s.id === 'gomoku' || s.id === 'fourline') {
-      let at: number = index;
-      if (s.id === 'fourline') {
-        at = -1;
-        for (let r = 5; r >= 0; r--) { if (s.board[r * s.cols + index % s.cols] === 0) { at = r * s.cols + index % s.cols; break; } }
-      }
-      if (at < 0 || s.board[at] !== 0) { return; }
-      s.board[at] = s.player; s.moves++;
-      if (this.lineWin(at, s.player)) { s.outcome = s.player; }
-      else if (!s.board.includes(0)) { s.outcome = 3; }
-      else { s.player = 3 - s.player; }
-    } else if (s.id === 'reversi') {
-      const captured: number[] = this.flips(index, s.player); if (captured.length === 0) { return; }
-      s.board[index] = s.player; captured.forEach((at: number) => { s.board[at] = s.player; }); s.moves++;
-      s.player = 3 - s.player;
-      if (!this.canFlip(s.player)) { s.player = 3 - s.player; }
-      if (!this.canFlip(s.player)) {
-        const a: number = s.board.filter((v: number) => v === 1).length;
-        const b: number = s.board.filter((v: number) => v === 2).length;
-        s.outcome = a === b ? 3 : a > b ? 1 : 2;
-      }
-    } else if (s.id === 'lights') {
+    if (s.id === 'lights') {
       this.toggle(index); s.moves++; if (s.board.every((v: number) => v === 0)) { this.finish(true); }
     } else if (s.id === 'maze') {
       if (s.board[index] !== 0) { return; }
@@ -319,11 +380,7 @@ export class CollectionModel {
     const s: CollectionState = this.state;
     if (s.outcome !== 0 || index < 0 || index >= s.choices.length || !Number.isInteger(index)) { return; }
     const value: number = s.choices[index];
-    if (s.id === 'nim') {
-      if (value > s.board[0]) { return; }
-      s.board[0] -= value; s.moves++;
-      if (s.board[0] === 0) { s.outcome = s.player; } else { s.player = 3 - s.player; }
-    } else if (s.id === 'hanoi') {
+    if (s.id === 'hanoi') {
       const top: number = s.board.indexOf(value);
       if (s.selected < 0) { if (top >= 0) { s.selected = value; } return; }
       const disc: number = s.board.indexOf(s.selected);
@@ -337,14 +394,13 @@ export class CollectionModel {
       if (s.board.every((v: number) => v === value)) { this.finish(true); }
       else if (s.moves >= s.answer) { this.finish(false); }
     } else if (this.isQuiz()) {
-      if (s.id === 'missing' && s.phase === 0) { return; }
       s.moves++; if (value === s.answer) { s.score += 100 * (s.level + 1); }
-      s.round++; if (s.round >= 10) { s.outcome = 1; } else { this.question(); }
+      s.round++; if (s.round >= 10) { s.outcome = s.score >= 600 * (s.level + 1) ? 1 : 2; } else { this.question(); }
     }
   }
   action(): void {
     const s: CollectionState = this.state; if (s.outcome !== 0) { return; }
-    if (s.id === 'memorysequence' || s.id === 'missing') { s.phase = 1; }
+    if (s.id === 'memorysequence') { s.phase = 1; }
     if (s.id === 'nonogram') {
       s.moves++;
       for (let axis = 0; axis < 2; axis++) {
@@ -363,36 +419,20 @@ export class CollectionModel {
     }
     return groups.length > 0 ? groups.join(' ') : '0';
   }
+  startNonogramWithTarget(level: number, target: number[]): void {
+    this.state = new CollectionState();
+    const s: CollectionState = this.state;
+    s.id = 'nonogram';
+    s.level = level;
+    s.variant = 1;
+    s.cols = 4 + level;
+    s.board = new Array<number>(s.cols * s.cols).fill(0);
+    s.target = target.slice();
+  }
+
   /** Propagate only cells shared by every remaining row/column pattern; no guessing. */
   deducibleNonogram(): boolean {
-    const s: CollectionState = this.state; const known: number[] = new Array<number>(s.cols * s.cols).fill(-1);
-    for (let pass: number = 0; pass < s.cols * s.cols; pass++) {
-      let changed: boolean = false;
-      for (let axis: number = 0; axis < 2; axis++) {
-        for (let line: number = 0; line < s.cols; line++) {
-          const candidates: number[][] = [];
-          for (let mask: number = 0; mask < Math.pow(2, s.cols); mask++) {
-            const bits: number[] = []; const board: number[] = new Array<number>(s.cols * s.cols).fill(0);
-            let compatible: boolean = true;
-            for (let i: number = 0; i < s.cols; i++) {
-              const at: number = axis === 1 ? i * s.cols + line : line * s.cols + i;
-              const value: number = (mask >> i) & 1; bits.push(value); board[at] = value;
-              if (known[at] >= 0 && known[at] !== value) { compatible = false; }
-            }
-            if (compatible && this.clue(board, line, axis === 1) === this.clue(s.target, line, axis === 1)) { candidates.push(bits); }
-          }
-          if (candidates.length === 0) { return false; }
-          for (let i: number = 0; i < s.cols; i++) {
-            const at: number = axis === 1 ? i * s.cols + line : line * s.cols + i;
-            const value: number = candidates[0][i];
-            if (known[at] < 0 && candidates.every((bits: number[]) => bits[i] === value)) { known[at] = value; changed = true; }
-          }
-        }
-      }
-      if (known.every((value: number) => value >= 0)) { return true; }
-      if (!changed) { return false; }
-    }
-    return false;
+    return isDeducibleNonogram(this.state.target, this.state.cols);
   }
   private question(): void {
     const s: CollectionState = this.state; const a: number = this.random(10 + s.level * 15) + 1;
@@ -419,16 +459,20 @@ export class CollectionModel {
     else if (s.id === 'targetsum') {
       s.target = [a, b, this.random(15) + 1]; s.answer = s.target[2];
       s.prompt = a + ' + ' + b + ' + ? = ' + (a + b + s.answer);
-    } else if (s.id === 'missing') {
-      s.target = this.shuffle(new Array<number>(20).fill(0).map((v: number, i: number) => i + 1)).slice(0, 4 + s.level);
-      s.answer = s.target[this.random(s.target.length)]; s.board = s.target.filter((v: number) => v !== s.answer);
-      s.choices = this.shuffle(s.target.slice()); return;
     }
     s.choices = [s.answer];
     const offsets: number[] = [];
-    for (let offset = -9; offset <= 9; offset++) { if (offset !== 0) { offsets.push(offset); } }
+    const minChoice: number = s.id === 'targetsum' ? 1 : s.id === 'binary' ? 0 : Number.NEGATIVE_INFINITY;
+    for (let offset = -9; offset <= 9; offset++) {
+      if (offset !== 0 && s.answer + offset >= minChoice) { offsets.push(offset); }
+    }
     this.shuffle(offsets);
-    for (let i = 0; i < 3; i++) { s.choices.push(s.answer + offsets[i]); }
+    for (let i = 0; i < 3 && i < offsets.length; i++) { s.choices.push(s.answer + offsets[i]); }
+    let extra: number = 10;
+    while (s.choices.length < 4) {
+      if (!s.choices.includes(s.answer + extra)) { s.choices.push(s.answer + extra); }
+      extra++;
+    }
     this.shuffle(s.choices);
   }
   private react(now: number): void {

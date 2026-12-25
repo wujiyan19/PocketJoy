@@ -91,23 +91,6 @@ test('untangle drag updates the retained node, matches the edges and supports un
   vm.undo(); assert.equal(rendered(vm, 0).piece.x, old.x); assert.equal(rendered(vm, 0).piece.y, old.y); liveChildren(vm);
 });
 
-test('rescue bees move in their existing children; pause freezes and resume updates them', () => {
-  const vm = restore(model('linerescue'));
-  vm.aim(0, 0); vm.aim(50, 0); vm.activate();
-  const child = rendered(vm, 2), old = child.piece;
-  vm.advance(96); assert.strictEqual(rendered(vm, 2), child);
-  assert.notStrictEqual(child.piece, old); assert.notEqual(child.piece.y, old.y); liveChildren(vm);
-  vm.togglePause(); const paused = child.piece; vm.advance(96); assert.strictEqual(child.piece, paused);
-  vm.togglePause(); vm.advance(96); assert.notStrictEqual(child.piece, paused); liveChildren(vm);
-});
-
-test('word tower enemies move without replacing their render identity', () => {
-  const vm = restore(model('wordtower')); vm.activate(); vm.advance(96);
-  const child = vm.worldPieces.find(piece => piece.piece.kind === 56); assert(child);
-  const old = child.piece; vm.advance(96);
-  assert.strictEqual(rendered(vm, child.id), child); assert(child.piece.y > old.y); liveChildren(vm);
-});
-
 test('beat jump moves the retained player after a correctly timed beat', () => {
   const vm = restore(model('beatjump')); vm.activate();
   for (let frame = 0; frame < 20 && vm.state.cooldown > 0.08; frame++) vm.advance(96);
@@ -140,12 +123,6 @@ test('link tiles clear their actual board cells; undo restores them', () => {
   vm.undo(); for (const index of pair) assert.equal(vm.state.board[index], old.board[index]);
 });
 
-test('slot pair drops into an initially empty child and the next drop clears it', () => {
-  const vm = restore(model('slotpair')), old = vm.state;
-  vm.tap(0); assert(vm.state.board[30] > 0); assert.equal(old.board[30], 0);
-  vm.tap(0); assert.equal(vm.state.board[30], 0); assert.equal(vm.state.cursor, 2);
-});
-
 test('group clear changes surviving cell colors as they settle, without changing cell identity', () => {
   const game = model('groupclear'); game.state.board.fill(0);
   game.state.board[42] = game.state.board[36] = 1; game.state.board[45] = 2; game.state.board[46] = 3;
@@ -159,13 +136,6 @@ test('bus FIFO and filled seats change after legal launches', () => {
   assert(vm.state.cursor > 0);
   assert.deepEqual(vm.state.board.slice(vm.state.cursor, vm.state.cursor + 9), game.state.board.slice(vm.state.cursor, vm.state.cursor + 9));
   assert(vm.state.pieces.some((piece, index) => piece.w > previous.pieces[index].w));
-});
-
-test('sand collection changes the selected can counter while preserving the other counts', () => {
-  const vm = restore(model('sand')), previous = vm.state, color = vm.state.board[0];
-  vm.choose(color - 1); vm.tap(0);
-  assert(vm.state.data[color - 1] > 0); assert.equal(previous.data[color - 1], 0);
-  assert.equal(vm.state.data.reduce((sum, count) => sum + count, 0), vm.state.cursor);
 });
 
 let passed = 0;

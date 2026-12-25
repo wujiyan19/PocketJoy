@@ -81,7 +81,10 @@ export class ExpansionPuzzle {
     const at: number = this.top(s, index); if (at < 0) { return; }
     const color: number = s.board[at]; s.board[at] = 0; s.tray.push(color); s.moves++;
     if (s.tray.filter((v: number) => v === color).length === 3) { s.tray = s.tray.filter((v: number) => v !== color); s.score += 100; }
-    if (s.board.every((v: number) => v === 0)) { s.outcome = s.tray.length === 0 ? 1 : 2; }
+    if (s.board.every((v: number) => v === 0)) {
+      s.outcome = s.tray.length === 0 ? 1 : 2;
+      if (s.outcome === 1) { s.score += Math.max(100, 600 - s.errors * 100) + s.level * 150; }
+    }
     else if (s.tray.length >= 7) { s.outcome = 2; }
   }
   height(s: ExpansionState, tube: number): number {
@@ -115,7 +118,11 @@ export class ExpansionPuzzle {
       const pairs: number[] = [];
       for (let from: number = 0; from < s.cols; from++) {
         const n: number = this.height(s, from); if (n === 0 || (n > 1 && s.board[from * 4 + n - 1] !== s.board[from * 4 + n - 2])) { continue; }
-        for (let to: number = 0; to < s.cols; to++) { if (to !== from && this.height(s, to) < 4) { pairs.push(from * s.cols + to); } }
+        const color: number = s.board[from * 4 + n - 1];
+        for (let to: number = 0; to < s.cols; to++) {
+          const m: number = this.height(s, to);
+          if (to !== from && m < 4 && (m === 0 || s.board[to * 4 + m - 1] !== color)) { pairs.push(from * s.cols + to); }
+        }
       }
       if (pairs.length === 0) { break; }
       const pair: number = pairs[this.pick(pairs.length)]; const from: number = Math.floor(pair / s.cols); const to: number = pair % s.cols;
@@ -138,9 +145,21 @@ export class ExpansionPuzzle {
     const from: number = s.selected; const n: number = this.height(s, from); const m: number = this.height(s, tube);
     if (n === 0) { s.selected = m > 0 ? tube : -1; return; }
     if (!this.canPour(s, from, tube)) { s.selected = tube; return; }
-    s.board[tube * 4 + m] = s.board[from * 4 + n - 1]; s.board[from * 4 + n - 1] = 0; s.selected = -1; s.moves++;
-    s.score = s.board.filter((v: number) => v > 0).length * 10;
-    if (this.waterSolved(s)) { s.outcome = 1; s.score += Math.max(100, 1000 - s.moves * 5); }
+    while (this.canPour(s, from, tube)) {
+      const fromHeight: number = this.height(s, from);
+      const toHeight: number = this.height(s, tube);
+      s.board[tube * 4 + toHeight] = s.board[from * 4 + fromHeight - 1];
+      s.board[from * 4 + fromHeight - 1] = 0;
+    }
+    s.selected = -1; s.moves++;
+    let completed: number = 0;
+    for (let i: number = 0; i < s.cols; i++) {
+      if (this.height(s, i) === 4 && s.board.slice(i * 4, i * 4 + 4).every((v: number) => v === s.board[i * 4])) {
+        completed++;
+      }
+    }
+    s.score = completed * 100;
+    if (this.waterSolved(s)) { s.outcome = 1; s.score += Math.max(100, 1000 - s.moves * 15); }
   }
   private rayClear(board: number[], cols: number, rows: number, index: number, direction: number): boolean {
     const dx: number[] = [0, 1, 0, -1]; const dy: number[] = [-1, 0, 1, 0];
@@ -160,7 +179,7 @@ export class ExpansionPuzzle {
   private clearArrow(s: ExpansionState, index: number): void {
     if (index >= s.board.length || s.board[index] === 0) { return; }
     if (!this.rayClear(s.board, s.cols, s.rows, index, s.board[index] - 1)) { s.errors++; if (s.errors === 3) { s.outcome = 2; } return; }
-    s.board[index] = 0; s.moves++; s.score += 50; if (s.board.every((v: number) => v === 0)) { s.outcome = 1; }
+    s.board[index] = 0; s.moves++; s.score += 50; if (s.board.every((v: number) => v === 0)) { s.outcome = 1; s.score += Math.max(100, 600 - s.errors * 100) + s.level * 150; }
   }
   screwFree(s: ExpansionState, screw: ExpansionPiece): boolean {
     return ExpansionScrews.free(s, screw);
@@ -189,6 +208,6 @@ export class ExpansionPuzzle {
     const car: ExpansionPiece | undefined = s.pieces.find((p: ExpansionPiece) => p.id === id);
     if (!car || !car.alive) { return; }
     if (!this.carClear(s, car)) { s.errors++; return; }
-    car.alive = false; s.moves++; s.score += 100; if (s.pieces.every((p: ExpansionPiece) => !p.alive)) { s.outcome = 1; }
+    car.alive = false; s.moves++; s.score += 100; if (s.pieces.every((p: ExpansionPiece) => !p.alive)) { s.outcome = 1; s.score += Math.max(100, 600 - s.errors * 100) + s.level * 150; }
   }
 }

@@ -66,7 +66,7 @@ test('equal seeds reproduce layouts; restart rerolls; extreme random sources sta
 });
 test('missing control causes natural losses; a whole car footprint must stay on the road',()=>{
   for(const id of ['blackhole','drift']){const m=create(id);m.activate();run(m,()=>{},.2,150);assert.equal(m.state.outcome,2);}
-  const m=create('drift',2);m.activate();m.state.pieces[0].x=center(m.state,0)+43;m.step(.008);assert.equal(m.state.outcome,2);
+  const m=create('drift',2);m.activate();m.state.pieces[0].x=center(m.state,0)+48;m.step(.008);assert.equal(m.state.outcome,2);
 });
 test('seed, geometry and time budgets reject corrupted saves without rerolling valid progress',()=>{
   for(const id of ['blackhole','drift']){

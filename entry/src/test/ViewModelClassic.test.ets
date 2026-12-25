@@ -32,6 +32,7 @@ export default function viewModelClassicTest() {
       vm.stepOnce();
       expect(vm.snake[0].x).assertEqual(hx + 1); // 默认向右
       expect(vm.isSnakeCell(vm.snake[0].x, vm.snake[0].y)).assertTrue();
+      vm.dispose();
     });
 
     it('dies_on_wall_then_status_over', 0, () => {
@@ -79,12 +80,12 @@ export default function viewModelClassicTest() {
       const first = vm.piece;
       vm.hardDrop();
       expect(vm.piece !== null).assertTrue();
-      // 落底后棋盘底部某处应有占用（cellMark != 0 的格）
-      let occupied = false;
+      expect(vm.piece !== first).assertTrue();
+      let boardOccupied = false;
       for (let c = 0; c < vm.cols(); c++) {
-        if (vm.cellMark(vm.rows() - 1, c) !== 0) { occupied = true; }
+        if (vm.board[vm.rows() - 1][c] !== 0) { boardOccupied = true; }
       }
-      expect(occupied).assertTrue();
+      expect(boardOccupied).assertTrue();
       expect(first !== null).assertTrue();
       vm.dispose();
     });
@@ -139,9 +140,17 @@ export default function viewModelClassicTest() {
     it('mine_count_by_difficulty', 0, () => {
       const vm = new MinesweeperViewModel(new SeededRandom(9));
       vm.difficulty = GameDifficulty.EASY;
-      expect(vm.getMineCount()).assertEqual(8);
+      vm.newGame();
+      expect(vm.rows()).assertEqual(9);
+      expect(vm.getMineCount()).assertEqual(10);
+      vm.difficulty = GameDifficulty.NORMAL;
+      vm.newGame();
+      expect(vm.rows()).assertEqual(12);
+      expect(vm.getMineCount()).assertEqual(24);
       vm.difficulty = GameDifficulty.HARD;
-      expect(vm.getMineCount()).assertEqual(14);
+      vm.newGame();
+      expect(vm.rows()).assertEqual(16);
+      expect(vm.getMineCount()).assertEqual(45);
       vm.dispose();
     });
   });
@@ -195,7 +204,8 @@ export default function viewModelClassicTest() {
       const changed = vm.swipeLeft();
       expect(changed).assertTrue();
       expect(vm.cellValue(0, 0)).assertEqual(4);
-      expect(vm.score >= 4).assertTrue();
+      expect(vm.sourceAt(0) >= 0).assertTrue();
+      expect(vm.score).assertEqual(4);
     });
 
     it('swipe_returns_false_when_no_change', 0, () => {

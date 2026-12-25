@@ -5,7 +5,10 @@ import { GameDataManager } from '../model/GameData';
 import { CollectionModel, CollectionState, COLLECTION_IDS, sameCollectionState, snapshotCollection } from '../model/game/CollectionModel';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
 import { modesForGame } from '../common/GameModes';
+import { LocalGameSave } from '../common/LocalGameSave';
 import { systemDateTime } from '@kit.BasicServicesKit';
+import { taskpool } from '@kit.ArkTS';
+import { generateNonogramTask } from '../model/game/CollectionTask';
 
 interface CollectionSnapshot {
   version: number;
@@ -18,19 +21,24 @@ export class CollectionViewModel implements GameLifecycleObserver {
   @Trace state: CollectionState = new CollectionState();
   @Trace difficulty: GameDifficulty = GameDifficulty.NORMAL;
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
   @Trace isFinished: boolean = false;
   @Trace checked: boolean = false;
   @Trace feedback: string = '';
   @Trace lastCorrect: boolean = false;
   @Trace modeId: string = '';
   @Trace modeHighScore: number = 0;
+  @Trace isGenerating: boolean = false;
   private model: CollectionModel = new CollectionModel();
   private timer: number = -1;
   private recorded: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
   private id: string = '';
   private initialState: CollectionState | null = null;
   private elapsedTimer: number = -1;
   private elapsedStart: number = -1;
+  private generation: number = 0;
+  private generationTask: taskpool.Task | null = null;
 
   init(id: string): void {
     this.id = id; this.difficulty = GameDataManager.getInitialDifficulty(id);
@@ -41,16 +49,69 @@ export class CollectionViewModel implements GameLifecycleObserver {
     if (!modesForGame(this.id).includes(mode) || mode === this.modeId) { return; }
     this.modeId = mode; GameDataManager.setTextSetting('mode_' + this.id, mode); this.startGame();
   }
+  private cancelGeneration(): void {
+    this.generation++;
+    const task: taskpool.Task | null = this.generationTask;
+    this.generationTask = null;
+    if (task !== null) {
+      try { taskpool.cancel(task); } catch (e) { /* already finished */ }
+    }
+    this.isGenerating = false;
+  }
+
+  async startGameAsync(): Promise<void> {
+    if (this.modeId !== 'nonogram') {
+      this.startGame();
+      return;
+    }
+    GameLifecycleBus.selectSoundMode(this, this.modeId);
+    this.cancelGeneration();
+    this.disposeTimers(); this.confirmExit = false; this.resumePending = false; this.checked = false; this.recorded = false; this.feedback = '';
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(this.id, this.savedGameRevision);
+    const generation: number = this.generation;
+    const level: number = this.difficulty === GameDifficulty.EASY ? 0 : this.difficulty === GameDifficulty.HARD ? 2 : 1;
+    const seed: number = Math.max(1, Math.floor(Math.random() * 2147483646));
+    this.isGenerating = true;
+    try {
+      const task: taskpool.Task = new taskpool.Task(generateNonogramTask, level, seed);
+      this.generationTask = task;
+      const target: number[] = await taskpool.execute(task) as number[];
+      if (generation !== this.generation) { return; }
+      const expectedLen: number = (4 + level) * (4 + level);
+      if (!Array.isArray(target) || target.length !== expectedLen) {
+        throw new Error('Invalid nonogram target');
+      }
+      this.model.startNonogramWithTarget(level, target);
+      GameDataManager.recordGameStarted(this.id);
+      this.sync(false);
+      this.initialState = this.state;
+      this.startElapsed();
+    } catch (e) {
+      if (generation === this.generation) {
+        this.startGame();
+      }
+    } finally {
+      if (generation === this.generation) {
+        this.generationTask = null;
+        this.isGenerating = false;
+      }
+    }
+  }
+
   startGame(): void {
     GameLifecycleBus.selectSoundMode(this, this.modeId);
-    this.dispose(); this.confirmExit = false; this.checked = false; this.recorded = false; this.feedback = '';
+    this.cancelGeneration();
+    this.disposeTimers(); this.confirmExit = false; this.resumePending = false; this.checked = false; this.recorded = false; this.feedback = '';
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(this.id, this.savedGameRevision);
     const level: number = this.difficulty === GameDifficulty.EASY ? 0 : this.difficulty === GameDifficulty.HARD ? 2 : 1;
     this.model.start(this.modeId, level); GameDataManager.recordGameStarted(this.id); this.sync(false);
     this.initialState = this.state;
     this.startElapsed();
   }
   private startElapsed(): void {
-    if (!['schulte', 'hanoi'].includes(this.id) || this.state.outcome !== 0 || this.confirmExit) { return; }
+    if (!['schulte', 'hanoi'].includes(this.id) || this.state.outcome !== 0 || this.confirmExit || this.resumePending) { return; }
     if (this.id === 'hanoi' && this.state.selected < 0 && this.state.moves === 0 && this.state.elapsedMs === 0) { return; }
     if (this.id === 'schulte' && this.state.moves === 0 && this.state.elapsedMs === 0) { return; }
     this.elapsedStart = systemDateTime.getUptime(systemDateTime.TimeType.STARTUP, false);
@@ -69,14 +130,18 @@ export class CollectionViewModel implements GameLifecycleObserver {
     if (d === this.difficulty) { return; }
     this.difficulty = d; GameDataManager.rememberGameDifficulty(this.id, d); this.startGame();
   }
+  changeDifficultyAsync(d: GameDifficulty): void {
+    if (d === this.difficulty) { return; }
+    this.difficulty = d; GameDataManager.rememberGameDifficulty(this.id, d);
+    if (this.modeId === 'nonogram') { this.startGameAsync(); } else { this.startGame(); }
+  }
   private sync(feedback: boolean = true): void {
     const previous: CollectionState = this.state;
     // Replace the snapshot so ArkUI observes mutations of arrays and scalar model fields.
     this.state = snapshotCollection(this.model.state, previous);
     if (feedback && previous.id === this.modeId && previous.outcome === 0) {
       if (this.state.outcome !== 0) {
-        gameSound.play(this.modeId, this.model.isDuel() ? (this.state.outcome === 3 ? GameSoundEvent.DRAW : GameSoundEvent.WIN) :
-          this.state.outcome === 1 ? GameSoundEvent.WIN : GameSoundEvent.LOSE);
+        gameSound.play(this.modeId, this.state.outcome === 1 ? GameSoundEvent.WIN : GameSoundEvent.LOSE);
       } else if (this.model.isQuiz() && this.state.round > previous.round) {
         gameSound.play(this.modeId, this.state.score > previous.score ? GameSoundEvent.REWARD : GameSoundEvent.ERROR);
       } else if (this.state.score > previous.score || this.state.phase === 2 && previous.phase === 1 && this.id === 'reaction') {
@@ -88,31 +153,44 @@ export class CollectionViewModel implements GameLifecycleObserver {
     const recordLevel: string = this.id === 'reaction' ? 'standard' : this.difficulty;
     this.modeHighScore = GameDataManager.getModeScore(this.modeId, recordLevel);
     if (this.state.outcome !== 0 && !this.recorded) {
-      this.recorded = true; this.dispose();
+      this.recorded = true; this.disposeTimers();
       this.state.elapsedMs = this.model.state.elapsedMs;
-      const game = GameDataManager.getGameById(this.id);
-      const score: number = this.model.isDuel() ? (game?.highScore ?? 0) + 1 : this.state.score;
+      const score: number = this.state.score;
       GameDataManager.updateHighScore(this.id, score);
       const elapsed: number = this.id === 'reaction' ? this.state.answer : this.state.elapsedMs;
       GameDataManager.recordMode(this.modeId, recordLevel, score, this.state.outcome === 1 ? elapsed : 0);
       this.modeHighScore = GameDataManager.getModeScore(this.modeId, recordLevel);
+      LocalGameSave.clear(this.id, this.savedGameRevision);
     }
   }
+  private scheduleReactionTimer(): void {
+    if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
+    if (this.id !== 'reaction' || this.state.phase !== 1 || this.state.outcome !== 0 || this.confirmExit) { return; }
+    const delay: number = Math.max(1, this.state.signalAt - Date.now());
+    this.timer = setTimeout(() => {
+      this.timer = -1;
+      if (this.id !== 'reaction' || this.model.state.phase !== 1 || this.model.state.outcome !== 0 || this.confirmExit) { return; }
+      if (Date.now() < this.model.state.signalAt) {
+        this.scheduleReactionTimer();
+        return;
+      }
+      this.model.tick(Date.now());
+      this.sync();
+    }, delay);
+  }
   tap(index: number): void {
-    if (this.confirmExit) { return; }
+    if (this.confirmExit || this.resumePending) { return; }
     if (this.id === 'schulte' && index >= 0 && index < this.state.board.length) {
       this.feedback = this.state.board[index] === this.state.answer ? '' : this.state.board[index].toString();
     }
     this.model.tap(index); this.checked = false; this.sync();
     if (this.id === 'schulte' && this.elapsedTimer < 0) { this.startElapsed(); }
     if (this.id === 'reaction' && this.state.phase === 1 && this.state.outcome === 0 && this.timer < 0) {
-      this.timer = setTimeout(() => {
-        this.timer = -1; this.model.tick(Date.now()); this.sync();
-      }, Math.max(1, this.state.signalAt - Date.now()));
+      this.scheduleReactionTimer();
     }
   }
   choose(index: number): void {
-    if (this.confirmExit) { return; }
+    if (this.confirmExit || this.resumePending) { return; }
     const answer: number = this.state.answer; const round: number = this.state.round;
     const value: number = this.state.choices[index];
     this.model.choose(index);
@@ -124,12 +202,11 @@ export class CollectionViewModel implements GameLifecycleObserver {
     if (this.id === 'hanoi' && this.elapsedTimer < 0) { this.startElapsed(); }
   }
   action(): void {
-    if (this.confirmExit) { return; }
+    if (this.confirmExit || this.resumePending) { return; }
     this.model.action(); this.checked = this.state.id === 'nonogram'; this.sync();
     if (this.checked && this.state.outcome === 0) { gameSound.play(this.modeId, GameSoundEvent.ERROR); }
   }
   move(direction: number): void { this.tap(this.model.neighbor(this.state.cursor, direction)); }
-  isDuel(): boolean { return this.model.isDuel(); }
   isQuiz(): boolean { return this.model.isQuiz(); }
   @Computed get reactionBestMs(): number {
     if (this.state.id !== 'reaction') { return -1; }
@@ -146,10 +223,8 @@ export class CollectionViewModel implements GameLifecycleObserver {
   }
   @Computed get floodCells(): number[] { return this.model.floodRegion(this.state.board); }
   legal(index: number): boolean {
-    if (this.id === 'peg') {
-      return this.state.selected >= 0 && [0, 1, 2, 3].some((d: number) => this.model.pegLanding(this.state.selected, d) === index);
-    }
-    return this.id === 'reversi' && this.model.flips(index, this.state.player).length > 0;
+    return this.id === 'peg' && this.state.selected >= 0 &&
+      [0, 1, 2, 3].some((d: number) => this.model.pegLanding(this.state.selected, d) === index);
   }
   clue(line: number, column: boolean): string { return this.model.clue(this.state.target, line, column); }
   clueSatisfied(line: number, column: boolean): boolean {
@@ -162,17 +237,22 @@ export class CollectionViewModel implements GameLifecycleObserver {
   }
   onAppHidden(): void {
     gameSound.stop(this.modeId);
-    this.dispose();
+    this.disposeTimers();
     if (this.id === 'reaction' && this.state.outcome === 0) { this.model.state.phase = 0; this.model.state.signalAt = 0; this.sync(false); }
+    LocalGameSave.persist(this.id, this.hasProgress(), this.state.outcome !== 0, this.savedGameRevision,
+      this.resumePending, () => this.exportContinuation(), true);
   }
   onAppShown(): void { if (this.elapsedTimer < 0) { this.startElapsed(); } }
   onBackRequested(): boolean { return this.requestBack(); }
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (this.state.outcome !== 0 || !GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
-    this.onAppHidden(); gameSound.stop(this.modeId); this.confirmExit = true; return true;
+    this.disposeTimers();
+    if (this.id === 'reaction' && this.state.outcome === 0) { this.model.state.phase = 0; this.model.state.signalAt = 0; this.sync(false); }
+    gameSound.stop(this.modeId); this.confirmExit = true; return true;
   }
   dismissExitConfirm(): void { this.confirmExit = false; this.onAppShown(); }
-  dispose(): void {
+  private disposeTimers(): void {
     if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
     if (this.elapsedTimer >= 0) {
       this.checkpointElapsed(); this.elapsedStart = -1;
@@ -180,8 +260,31 @@ export class CollectionViewModel implements GameLifecycleObserver {
       this.state.elapsedMs = this.model.state.elapsedMs;
     }
   }
+  dispose(): void {
+    this.cancelGeneration();
+    this.disposeTimers();
+    LocalGameSave.persist(this.id, this.hasProgress(), this.state.outcome !== 0, this.savedGameRevision,
+      this.resumePending, () => this.exportContinuation(), true);
+  }
   isPlayTimeActive(): boolean {
-    return this.state.id.length > 0 && this.state.outcome === 0 && !this.confirmExit;
+    return this.state.id.length > 0 && this.state.outcome === 0 && !this.confirmExit && !this.resumePending;
+  }
+  offerSavedGame(): boolean {
+    if (!LocalGameSave.canSaveLocally(this.id)) { return false; }
+    const payload: string = GameDataManager.getSavedGame(this.id);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.state.outcome !== 0) {
+      LocalGameSave.clear(this.id, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.resumePending = true;
+    this.disposeTimers();
+    return true;
+  }
+  continueSavedGame(): void {
+    if (!this.resumePending) { return; }
+    this.resumePending = false;
+    this.startElapsed();
   }
 
   hasProgress(): boolean { return this.state.outcome === 0 && (!this.initialState || !sameCollectionState(this.state, this.initialState)); }
@@ -216,7 +319,7 @@ export class CollectionViewModel implements GameLifecycleObserver {
       const expected: CollectionModel = new CollectionModel(); expected.start(s.id, s.level);
       if (s.cols !== expected.state.cols || s.board.length !== expected.state.board.length ||
           s.target.length !== expected.state.target.length || s.choices.length !== expected.state.choices.length) { return false; }
-      if (['nim', 'hanoi', 'flood', 'compare'].includes(s.id) &&
+      if (['hanoi', 'flood', 'compare'].includes(s.id) &&
           s.choices.some((value: number, index: number) => value !== expected.state.choices[index])) { return false; }
       if (s.id === 'hanoi' && !V.numbers(s.board, s.board.length, 0, 2)) { return false; }
       if (s.id === 'hanoi' && !V.integer(s.selected, -1, 2)) { return false; }
@@ -238,19 +341,15 @@ export class CollectionViewModel implements GameLifecycleObserver {
       if (s.id === 'memorysequence' && s.board.some((value: number, index: number) => value !== index + 1)) { return false; }
       if (s.id === 'schulte' && (new Set<number>(s.board).size !== s.board.length ||
           !V.numbers(s.board, s.board.length, 1, s.board.length) || !V.integer(s.answer, 1, s.board.length + 1))) { return false; }
-      if (expected.isDuel() && s.id !== 'nim' && !V.numbers(s.board, s.board.length, 0, 2)) { return false; }
-      if (s.id === 'nim' && !V.numbers(s.board, 1, 0, 12 + s.level * 5)) { return false; }
       if (expected.isQuiz() && (!s.choices.includes(s.answer) || new Set<number>(s.choices).size !== s.choices.length)) { return false; }
-      if (s.id === 'missing' && (new Set<number>(s.target).size !== s.target.length ||
-          !s.target.includes(s.answer) || s.board.includes(s.answer) || new Set<number>(s.board).size !== s.board.length ||
-          s.board.some((value: number) => !s.target.includes(value)) || s.choices.some((value: number) => !s.target.includes(value)))) { return false; }
-      this.dispose(); this.model.state = s; this.modeId = s.id;
+      this.cancelGeneration(); this.disposeTimers(); this.model.state = s; this.modeId = s.id;
       GameLifecycleBus.selectSoundMode(this, this.modeId);
       this.difficulty = s.level === 0 ? GameDifficulty.EASY : s.level === 2 ? GameDifficulty.HARD : GameDifficulty.NORMAL;
       // A restored result must not award its score a second time.
       this.recorded = snapshot.recorded || s.outcome !== 0;
       if (s.id === 'reaction' && s.outcome === 0) { s.phase = 0; s.signalAt = 0; }
-      this.confirmExit = false; this.checked = false; this.feedback = ''; this.sync(false); this.startElapsed(); return true;
+      this.confirmExit = false; this.resumePending = false; this.savedGameRevision = GameDataManager.getSavedGameRevision();
+      this.checked = false; this.feedback = ''; this.sync(false); this.startElapsed(); return true;
     } catch (e) { return false; }
   }
 }

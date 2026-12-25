@@ -119,3 +119,12 @@ export const SOKOBAN_LEVELS: SokobanLevel[] = [
     '#######'
   ] }
 ];
+
+export function sokobanStars(level: number, moves: number, pushes: number): number {
+  if (level < 1 || level > SOKOBAN_LEVELS.length) { return 0; }
+  const spec: SokobanLevel = SOKOBAN_LEVELS[level - 1];
+  const threeMoveLimit: number = Math.max(spec.minMoves + 4, Math.ceil(spec.minMoves * 1.15));
+  if (pushes <= spec.minPushes && moves <= threeMoveLimit) { return 3; }
+  if (pushes <= Math.ceil(spec.minPushes * 1.35) || moves <= Math.ceil(spec.minMoves * 1.5)) { return 2; }
+  return 1;
+}

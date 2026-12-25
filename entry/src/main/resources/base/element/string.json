@@ -25,28 +25,8 @@
       "value": "一万"
     },
     {
-      "name": "restaurant_prepare",
-      "value": "点此备餐"
-    },
-    {
-      "name": "restaurant_serve",
-      "value": "点此上菜"
-    },
-    {
       "name": "rhythm_errors",
       "value": "失误 %d / 5"
-    },
-    {
-      "name": "room_tower_max",
-      "value": "满级"
-    },
-    {
-      "name": "room_tower_upgrade",
-      "value": "升级 %d"
-    },
-    {
-      "name": "room_tower_build",
-      "value": "建造 %d"
     },
     {
       "name": "fisheat_steer",
@@ -73,10 +53,6 @@
       "value": "%d 层"
     },
     {
-      "name": "home_daily_greeting",
-      "value": "今日寄语"
-    },
-    {
       "name": "home_daily_recommendation",
       "value": "今日推荐"
     },
@@ -91,10 +67,6 @@
     {
       "name": "home_daily_refresh_a11y",
       "value": "换一批推荐游戏"
-    },
-    {
-      "name": "linerescue_draw_hint",
-      "value": "先在小狗周围画一条保护线，再点击开始。线会固定，保护小狗10秒。"
     },
     {
       "name": "daily_inspiration_01",
@@ -257,10 +229,6 @@
       "value": "玩趣盒"
     },
     {
-      "name": "app_splash_title",
-      "value": "玩趣盒"
-    },
-    {
       "name": "tab_featured",
       "value": "精选"
     },
@@ -273,16 +241,8 @@
       "value": "我的"
     },
     {
-      "name": "home_banner_title",
-      "value": "今天也要加油哦！"
-    },
-    {
       "name": "home_banner_subtitle",
       "value": "精选小游戏等你来挑战"
-    },
-    {
-      "name": "home_hot_title",
-      "value": "热门推荐"
     },
     {
       "name": "home_recent_title",
@@ -323,10 +283,6 @@
     {
       "name": "play_history_empty_desc",
       "value": "玩过的游戏会出现在这里，快去开启第一局吧。"
-    },
-    {
-      "name": "home_featured_subtitle",
-      "value": "为你精选"
     },
     {
       "name": "search_placeholder",
@@ -377,10 +333,6 @@
       "value": "已玩游戏"
     },
     {
-      "name": "profile_stat_best",
-      "value": "最高分"
-    },
-    {
       "name": "profile_ranking_title",
       "value": "常玩游戏"
     },
@@ -426,7 +378,7 @@
     },
     {
       "name": "game_tetris_name",
-      "value": "俄罗斯方块"
+      "value": "落块叠消"
     },
     {
       "name": "game2048_history_compact",
@@ -446,7 +398,7 @@
     },
     {
       "name": "game_whackmole_name",
-      "value": "打地鼠"
+      "value": "林间快拍"
     },
     {
       "name": "mine_reveal_mode",
@@ -510,7 +462,7 @@
     },
     {
       "name": "game_tetris_desc",
-      "value": "经典俄罗斯方块，消除行数得分"
+      "value": "旋转与堆叠下落几何块，满行即消赢取高分"
     },
     {
       "name": "game_2048_desc",
@@ -518,7 +470,7 @@
     },
     {
       "name": "game_whackmole_desc",
-      "value": "快速反应，点击冒出的地鼠"
+      "value": "草地洞口随机冒出萌芽精灵，看准时机快速点击得分"
     },
     {
       "name": "game_minesweeper_desc",
@@ -605,10 +557,6 @@
       "value": "步数"
     },
     {
-      "name": "best_label",
-      "value": "最佳"
-    },
-    {
       "name": "attempts_label",
       "value": "尝试"
     },
@@ -625,24 +573,12 @@
       "value": "点击格子 · 填入数字"
     },
     {
-      "name": "game_slidepuzzle_subtitle",
-      "value": "移动方块还原顺序"
-    },
-    {
       "name": "game_klotski_subtitle_format",
       "value": "步数 %1$d"
     },
     {
       "name": "game_guessnumber_subtitle_format",
       "value": "尝试 %1$d / %2$d"
-    },
-    {
-      "name": "game_memorycard_subtitle_format",
-      "value": "已配对 %1$d / %2$d"
-    },
-    {
-      "name": "game_2048_hint",
-      "value": "上下左右滑动操作"
     },
     {
       "name": "game_tetris_drop",
@@ -725,14 +661,6 @@
       "value": "猜一个由%1$d个不重复数字组成的密码"
     },
     {
-      "name": "guess_hint_submit_format",
-      "value": "输入%1$d位数字后提交"
-    },
-    {
-      "name": "guess_tries_format",
-      "value": "已尝试: %1$d/%2$d"
-    },
-    {
       "name": "guess_records_title",
       "value": "猜测记录"
     },
@@ -743,10 +671,6 @@
     {
       "name": "klotski_exit",
       "value": "出口"
-    },
-    {
-      "name": "klotski_move",
-      "value": "移"
     },
     {
       "name": "a11y_direction_up",
@@ -806,23 +730,15 @@
     },
     {
       "name": "a11y_whack_hole_format",
-      "value": "第%1$d个地鼠洞"
+      "value": "第%1$d个草地洞口"
     },
     {
       "name": "a11y_whack_has_mole",
-      "value": "，有地鼠"
+      "value": "，有精灵"
     },
     {
       "name": "a11y_whack_empty",
       "value": "，空"
-    },
-    {
-      "name": "a11y_game_card_format",
-      "value": "%1$s，%2$s"
-    },
-    {
-      "name": "card_played_time",
-      "value": "已玩 %1$s 小时"
     },
     {
       "name": "play_time_hours",
@@ -881,28 +797,12 @@
       "value": "返回"
     },
     {
-      "name": "a11y_header_difficulty",
-      "value": "难度设置"
-    },
-    {
       "name": "a11y_header_pause",
       "value": "暂停"
     },
     {
       "name": "a11y_header_resume",
       "value": "继续"
-    },
-    {
-      "name": "a11y_header_restart",
-      "value": "重新开始"
-    },
-    {
-      "name": "a11y_dialog_play_again",
-      "value": "再来一局"
-    },
-    {
-      "name": "a11y_dialog_back",
-      "value": "返回首页"
     },
     {
       "name": "a11y_2048_tile_format",
@@ -931,42 +831,6 @@
     {
       "name": "a11y_slide_tile_format",
       "value": "%1$d 号拼图块"
-    },
-    {
-      "name": "game_jumpjump_name",
-      "value": "跳一跳"
-    },
-    {
-      "name": "game_jumpjump_desc",
-      "value": "长按蓄力，松手跳跃到下一个平台"
-    },
-    {
-      "name": "game_jumpjump_score_label",
-      "value": "分"
-    },
-    {
-      "name": "game_jumpjump_hint",
-      "value": "长按屏幕蓄力，松手跳跃"
-    },
-    {
-      "name": "a11y_jumpjump_charge_bar",
-      "value": "蓄力条"
-    },
-    {
-      "name": "a11y_jumpjump_player",
-      "value": "角色"
-    },
-    {
-      "name": "a11y_jumpjump_next_platform",
-      "value": "下一平台"
-    },
-    {
-      "name": "a11y_jumpjump_charging",
-      "value": "蓄力中"
-    },
-    {
-      "name": "a11y_jumpjump_platform",
-      "value": "平台"
     },
     {
       "name": "brick_drag_strip",
@@ -1009,14 +873,6 @@
       "value": "右移挡板"
     },
     {
-      "name": "a11y_brickbreaker_paddle",
-      "value": "挡板"
-    },
-    {
-      "name": "a11y_brickbreaker_ball",
-      "value": "小球"
-    },
-    {
       "name": "match3_swap_hint",
       "value": "滑向相邻宝石，或依次点选两颗"
     },
@@ -1031,10 +887,6 @@
     {
       "name": "game_match3_score_label",
       "value": "分"
-    },
-    {
-      "name": "game_match3_hint",
-      "value": "点击宝石选中，再点击相邻宝石交换"
     },
     {
       "name": "game_match3_moves_label",
@@ -1075,10 +927,6 @@
     {
       "name": "settings_title",
       "value": "设置"
-    },
-    {
-      "name": "settings_entry_desc",
-      "value": "主题、游戏偏好、数据与关于"
     },
     {
       "name": "settings_intro",
@@ -1222,7 +1070,7 @@
     },
     {
       "name": "settings_privacy_content",
-      "value": "当前版本无需账号登录，不向服务器上传游玩数据。战绩、游玩记录、数独和2048的未完成对局及设置保存在本机，不提供应用内云同步。在设置中清空游玩数据会删除战绩、游玩记录与本地存档；恢复默认设置仅重置偏好。卸载或清除应用数据可能导致本地记录丢失。"
+      "value": "当前版本无需账号登录，不向服务器上传游玩数据。战绩、游玩记录、除信号反应外各游戏的未完成对局存档、收藏列表、连续游玩日期及个人设置保存在本机，不提供应用内云同步。在设置中清空游玩数据会删除战绩、游玩记录、连续游玩日期与本地存档，保留收藏与个人设置；恢复默认设置仅重置偏好。卸载或清除应用数据可能导致本地记录丢失。"
     },
     {
       "name": "settings_permission_title",
@@ -1238,7 +1086,7 @@
     },
     {
       "name": "settings_help_content",
-      "value": "在游戏标题栏选择难度，可重新开始当前游戏。默认难度对下一次进入的游戏生效；开启难度记忆后，每款游戏优先使用你上次选择的难度。数独和2048自动保存本局进度，再次进入可选择继续或新开一局；其余游戏退出后不保留本局进度。语言和字体大小跟随系统设置。"
+      "value": "在游戏标题栏选择难度，可重新开始当前游戏。默认难度对下一次进入的游戏生效；开启难度记忆后，每款游戏优先使用你上次选择的难度。除信号反应外，其余游戏退出或切后台都会自动保存未完成对局，再次进入可选择继续或新开一局；已收藏的游戏会置顶展示。语言和字体大小跟随系统设置。"
     },
     {
       "name": "settings_selected",
@@ -1266,7 +1114,7 @@
     },
     {
       "name": "continuation_help_content",
-      "value": "在登录同一华为账号的附近手机或平板上，点击系统接续入口，可继续当前游戏或页面。两端需安装支持接续的版本并开启系统接续功能。贪吃蛇、俄罗斯方块、打地鼠和打砖块的实时对局会暂停，准备好后点击继续；正在生成的数独需等待题面就绪。"
+      "value": "在登录同一华为账号的附近手机或平板上，点击系统接续入口，可继续当前游戏或页面。两端需安装支持接续的版本并开启系统接续功能。贪吃蛇、落块叠消、林间快拍和打砖块的实时对局会暂停，准备好后点击继续；正在生成的数独需等待题面就绪。"
     },
     {
       "name": "continuation_help_title",
@@ -1309,24 +1157,12 @@
       "value": "线索尚未全部满足，请继续调整。"
     },
     {
-      "name": "collection_turn",
-      "value": "同屏双人 · 玩家 %d 回合"
-    },
-    {
       "name": "collection_steps",
       "value": "已用 %d 步"
     },
     {
       "name": "collection_round",
       "value": "第 %d / 10 题 · 得分 %d"
-    },
-    {
-      "name": "collection_player_win",
-      "value": "玩家 %d 获胜"
-    },
-    {
-      "name": "collection_draw",
-      "value": "平局"
     },
     {
       "name": "collection_win",
@@ -1369,18 +1205,6 @@
       "value": "已复现 %d / %d"
     },
     {
-      "name": "collection_stones",
-      "value": "剩余 %d 颗石子"
-    },
-    {
-      "name": "collection_rows",
-      "value": "行线索（自上而下）"
-    },
-    {
-      "name": "collection_columns",
-      "value": "列线索（自左向右）"
-    },
-    {
       "name": "collection_post",
       "value": "第 %d 柱"
     },
@@ -1393,76 +1217,8 @@
       "value": "第 %d 行，第 %d 列：%s"
     },
     {
-      "name": "collection_count",
-      "value": "%d 款游戏"
-    },
-    {
       "name": "collection_new",
       "value": "新玩法 · 换个挑战"
-    },
-    {
-      "name": "collection_duel_score",
-      "value": "完成对局"
-    },
-    {
-      "name": "game_tictactoe_name",
-      "value": "井字棋"
-    },
-    {
-      "name": "game_tictactoe_desc",
-      "value": "三乘三棋盘，同屏双人连成三子。"
-    },
-    {
-      "name": "game_tictactoe_rules",
-      "value": "双方轮流落下 × 和 ○，横、竖或斜线先连成三子获胜。棋盘填满仍无人连线则平局。"
-    },
-    {
-      "name": "game_gomoku_name",
-      "value": "五子棋"
-    },
-    {
-      "name": "game_gomoku_desc",
-      "value": "九路棋盘，双人自由五子连线。"
-    },
-    {
-      "name": "game_gomoku_rules",
-      "value": "同屏双人轮流落子，任意方向连续五子或以上获胜。本局采用自由规则，没有禁手。"
-    },
-    {
-      "name": "game_reversi_name",
-      "value": "翻转棋"
-    },
-    {
-      "name": "game_reversi_desc",
-      "value": "夹住对方棋子，争夺棋盘多数。"
-    },
-    {
-      "name": "game_reversi_rules",
-      "value": "同屏双人对弈。落子必须在直线方向夹住对方棋子，夹住的全部翻为己方。无合法落点自动让行；双方均无法落子时，棋多者胜。小圆点表示合法位置。"
-    },
-    {
-      "name": "game_fourline_name",
-      "value": "落子四连"
-    },
-    {
-      "name": "game_fourline_desc",
-      "value": "棋子落到底部，抢先连成四子。"
-    },
-    {
-      "name": "game_fourline_rules",
-      "value": "同屏双人轮流点击一列，棋子落到该列最低空位。横、竖或斜线先连成四子获胜。"
-    },
-    {
-      "name": "game_nim_name",
-      "value": "取石子"
-    },
-    {
-      "name": "game_nim_desc",
-      "value": "每次取一至三颗，拿走最后一颗获胜。"
-    },
-    {
-      "name": "game_nim_rules",
-      "value": "同屏双人轮流取走 1～3 颗石子，不能超过剩余数量。取走最后一颗的玩家获胜。难度改变初始石子数。"
     },
     {
       "name": "game_lights_name",
@@ -1621,18 +1377,6 @@
       "value": "先观察数字序列，点「记好了」将其隐藏，然后按原顺序点击数字。重复数字也要重复点击；一次点错即结束。"
     },
     {
-      "name": "game_missing_name",
-      "value": "记忆缺项"
-    },
-    {
-      "name": "game_missing_desc",
-      "value": "记住一组数字，找出消失的那一个。"
-    },
-    {
-      "name": "game_missing_rules",
-      "value": "记住显示的数字组，点「记好了」后会少一个数字。根据记忆选出消失的数字。共 10 题，答对计分。"
-    },
-    {
       "name": "game_reaction_name",
       "value": "信号反应"
     },
@@ -1699,10 +1443,6 @@
     {
       "name": "collection_art_tower",
       "value": "第 %d 柱，从上到下的圆盘：%s"
-    },
-    {
-      "name": "collection_art_card",
-      "value": "记忆卡 %d"
     },
     {
       "name": "game_blockfit_name",
@@ -1965,54 +1705,6 @@
       "value": "在棋盘上滑动即可移动"
     },
     {
-      "name": "game_pipes_name",
-      "value": "管道连通"
-    },
-    {
-      "name": "game_pipes_desc",
-      "value": "点击管道顺时针旋转，从蓝色起点连到终点"
-    },
-    {
-      "name": "game_pipes_rules",
-      "value": "点击管道顺时针旋转，从蓝色起点连到终点。所有管道都必须接通，不能留下漏水的断口。蓝色表示当前通水区域。"
-    },
-    {
-      "name": "game_differences_name",
-      "value": "找不同"
-    },
-    {
-      "name": "game_differences_desc",
-      "value": "对比左右两幅图，在右图点击不同的物品"
-    },
-    {
-      "name": "game_differences_rules",
-      "value": "对比左右两幅图，在右图点击不同的物品。找出全部差异获胜，点错三次则结束。已找到的物品会标出边框。"
-    },
-    {
-      "name": "game_roomdefense_name",
-      "value": "房间塔防"
-    },
-    {
-      "name": "game_roomdefense_desc",
-      "value": "在六个孔位建造炮塔，消灭进攻房间的敌人"
-    },
-    {
-      "name": "game_roomdefense_rules",
-      "value": "在六个孔位建造炮塔，消灭进攻房间的敌人。房间每秒产生金币，可升级炮塔或修复房门。守住房间并消灭全部敌人即可通关。"
-    },
-    {
-      "name": "game_basketball_name",
-      "value": "篮球投篮"
-    },
-    {
-      "name": "game_basketball_desc",
-      "value": "点击篮筐附近的预期落点，篮球将沿抛物线投出"
-    },
-    {
-      "name": "game_basketball_rules",
-      "value": "点击篮筐附近的预期落点，篮球将沿抛物线投出。篮球下落穿过篮筐才算命中，普通及困难模式篮筐会移动。十六次投篮中达到目标进球数即可获胜。"
-    },
-    {
       "name": "game_solitaire_name",
       "value": "经典纸牌"
     },
@@ -2025,18 +1717,6 @@
       "value": "翻开牌库抽一张牌。点击选中明牌，再点击目标列移动；列间必须按红黑交替、点数递减叠放，空列只收 K。选中顶牌后点击归位，从 A 开始按花色递增放入四个基础堆，收齐全部牌获胜。"
     },
     {
-      "name": "game_characters_name",
-      "value": "汉字拆组"
-    },
-    {
-      "name": "game_characters_desc",
-      "value": "观察目标汉字，点击对应部件进行组合；同一部件可以重复选择"
-    },
-    {
-      "name": "game_characters_rules",
-      "value": "观察目标汉字，点击对应部件进行组合；同一部件可以重复选择。点击检查验证组合，八题全部完成获胜，三次错误则结束。"
-    },
-    {
       "name": "game_rhythm_name",
       "value": "节奏落键"
     },
@@ -2047,18 +1727,6 @@
     {
       "name": "game_rhythm_rules",
       "value": "点击开始后，音符沿四条轨道落下。当音符到达横线时点击对应琴键，越接近横线得分越高。完成整段节奏获胜，漏按或误按累计五次结束。"
-    },
-    {
-      "name": "game_restaurant_name",
-      "value": "迷你餐厅"
-    },
-    {
-      "name": "game_restaurant_desc",
-      "value": "点击菜品花费两枚金币开始制作，等待完成后会进入备餐区"
-    },
-    {
-      "name": "game_restaurant_rules",
-      "value": "点击菜品花费两枚金币开始制作，等待完成后会进入备餐区。点击顾客，将对应菜品送出并赚取十枚金币。两分钟内完成目标订单即可通关，流失五位顾客则失败。"
     },
     {
       "name": "game_linktiles_name",
@@ -2097,18 +1765,6 @@
       "value": "点击至少两个上下左右相连的同色方块，整组消除并获得组数平方倍的分数。方块向下掉落，空列向左收拢。清空棋盘或在无可消除组时达到目标分数获胜。"
     },
     {
-      "name": "game_slotpair_name",
-      "value": "落槽配对消除"
-    },
-    {
-      "name": "game_slotpair_desc",
-      "value": "点击一列投下下一块方块，至少两个相邻同色方块自动消除并触发连锁"
-    },
-    {
-      "name": "game_slotpair_rules",
-      "value": "点击一列投下下一块方块，至少两个相邻同色方块自动消除并触发连锁。规划落点，让全部方块投完后棋盘为空即可获胜；所有列装满或投完仍有残留则失败。"
-    },
-    {
       "name": "game_buscolor_name",
       "value": "乘客上车"
     },
@@ -2119,30 +1775,6 @@
     {
       "name": "game_buscolor_rules",
       "value": "乘客按队列顺序上同色巴士，每辆车坐满三人自动离场。点击三条车道最前面的巴士，送入三个候车位。让全部乘客上车获胜，候车位堵住时可撤销调整发车顺序。"
-    },
-    {
-      "name": "game_yarn_name",
-      "value": "毛线收卷"
-    },
-    {
-      "name": "game_yarn_desc",
-      "value": "先选一个卷轴，再点击毛线柱，收走顶端连续的同色线段"
-    },
-    {
-      "name": "game_yarn_rules",
-      "value": "先选一个卷轴，再点击毛线柱，收走顶端连续的同色线段。空卷轴可以接任何颜色，已有毛线的卷轴只能接同色。每卷八段自动收起，收完所有毛线获胜。"
-    },
-    {
-      "name": "game_sand_name",
-      "value": "沙画吸色"
-    },
-    {
-      "name": "game_sand_desc",
-      "value": "选择下方颜色吸管，再点击同色沙粒，吸走上下左右连通的沙粒"
-    },
-    {
-      "name": "game_sand_rules",
-      "value": "选择下方颜色吸管，再点击同色沙粒，吸走上下左右连通的沙粒。每次最多装满一个八粒收集罐，剩余沙粒向下落。每种颜色收满两罐，清空沙画即可通关。"
     },
     {
       "name": "game_untangle_name",
@@ -2257,30 +1889,6 @@
       "value": "拖动坦克避开障碍、追击和炮弹，炮台自动瞄准最近敌军。掩体会挡住双方炮弹，绕过或借助掩体选择射线，清完敌军获胜。"
     },
     {
-      "name": "fortress_firepower",
-      "value": "火力 %1$d · 金币 %2$d"
-    },
-    {
-      "name": "fortress_max",
-      "value": "火力已满"
-    },
-    {
-      "name": "fortress_wall_health",
-      "value": "城防 %d / 100"
-    },
-    {
-      "name": "game_fortress_name",
-      "value": "射击守城"
-    },
-    {
-      "name": "game_fortress_desc",
-      "value": "点击敌人附近发射炮弹，命中后对周围敌军造成范围伤害"
-    },
-    {
-      "name": "game_fortress_rules",
-      "value": "点击敌人附近发射炮弹，命中后对周围敌军造成范围伤害。击败敌人赚取金币，可花二十金币升级火力。清空敌军获胜，城门生命归零失败。"
-    },
-    {
       "name": "survival_points_cost",
       "value": "升级点 %d · 每项消耗 20"
     },
@@ -2309,42 +1917,6 @@
       "value": "拖动角色躲开敌群，武器会自动攻击。留意从侧面逼近的耐力型敌人。击败敌人获得升级点，可增加攻击、提高射速或恢复生命。清完敌潮获胜，生命耗尽时本局结束。"
     },
     {
-      "name": "game_backpack_name",
-      "value": "背包战斗"
-    },
-    {
-      "name": "game_backpack_desc",
-      "value": "选择剑、盾、药剂或靴子，点击四乘四背包空位放入"
-    },
-    {
-      "name": "game_backpack_rules",
-      "value": "选择剑、盾、药剂或靴子，点击四乘四背包空位放入。装备有不同占格与费用。点击战斗挑战五轮敌人；剑增加攻击、盾减伤、药剂治疗、靴子提速。生命归零失败，可撤销布局或战斗。"
-    },
-    {
-      "name": "game_billiards_name",
-      "value": "台球"
-    },
-    {
-      "name": "game_billiards_desc",
-      "value": "点击目标方向击打白球，球之间会碰撞传递动量，并在桌边反弹"
-    },
-    {
-      "name": "game_billiards_rules",
-      "value": "点击目标方向击打白球，球之间会碰撞传递动量，并在桌边反弹。将五颗彩球全部送入六个袋口获胜，白球落袋四次失败。所有球停稳后才能再次击球。"
-    },
-    {
-      "name": "game_penalty_name",
-      "value": "足球点球"
-    },
-    {
-      "name": "game_penalty_desc",
-      "value": "点击开始，观察来回移动的门将，再点击球门内的落点射门"
-    },
-    {
-      "name": "game_penalty_rules",
-      "value": "点击开始，观察来回移动的门将，再点击球门内的落点射门。球通过门线且避开门将算进球，八次射门进五球获胜。"
-    },
-    {
       "name": "pingpong_control_band",
       "value": "↔ 滑动蓝色挡板"
     },
@@ -2359,30 +1931,6 @@
     {
       "name": "game_pingpong_rules",
       "value": "点击开始后拖动下方球拍左右移动，将球击回上方。球越过对方底线得分，越过己方底线失分。先得七分者获胜，击球偏离中心会改变方向。"
-    },
-    {
-      "name": "game_bowling_name",
-      "value": "保龄球"
-    },
-    {
-      "name": "game_bowling_desc",
-      "value": "点击球瓶附近的目标方向滚出球，命中会带倒相邻球瓶"
-    },
-    {
-      "name": "game_bowling_rules",
-      "value": "点击球瓶附近的目标方向滚出球，命中会带倒相邻球瓶。球出界后自动归位，三次投球内击倒目标数量获胜，困难模式需全倒十瓶。"
-    },
-    {
-      "name": "game_golf_name",
-      "value": "迷你高尔夫"
-    },
-    {
-      "name": "game_golf_desc",
-      "value": "点击目标方向击球，点击位置与球越远，力度越大"
-    },
-    {
-      "name": "game_golf_rules",
-      "value": "点击目标方向击球，点击位置与球越远，力度越大。球会减速并在墙面反弹，绕过挡板，以低速进入绿色洞口获胜。最多二十杆。"
     },
     {
       "name": "game_drift_name",
@@ -2425,66 +1973,6 @@
       "value": "点击开始后在下半场拖动圆拍击打冰球。球从对方中央门口穿出得分，从己方门口穿出失分；先得五分获胜，侧墙会反弹冰球。"
     },
     {
-      "name": "game_tug_name",
-      "value": "双人拔河"
-    },
-    {
-      "name": "game_tug_desc",
-      "value": "两位玩家分别点击自己的按钮，将标记拉向自己一侧"
-    },
-    {
-      "name": "game_tug_rules",
-      "value": "两位玩家分别点击自己的按钮，将标记拉向自己一侧。蓝方把数值拉到一百或红方拉到零即获胜，适合在同一设备上对战。"
-    },
-    {
-      "name": "game_dots_name",
-      "value": "点格棋"
-    },
-    {
-      "name": "game_dots_desc",
-      "value": "两人轮流点击连接相邻圆点的边，围出完整方格即可占领，并获得一次额外行动"
-    },
-    {
-      "name": "game_dots_rules",
-      "value": "两人轮流点击连接相邻圆点的边，围出完整方格即可占领，并获得一次额外行动。全部方格被占领后结束，占格更多者获胜。"
-    },
-    {
-      "name": "game_doudizhu_name",
-      "value": "斗地主"
-    },
-    {
-      "name": "game_doudizhu_desc",
-      "value": "单局离线斗地主，你固定为地主并持有底牌，两名电脑合作出牌"
-    },
-    {
-      "name": "game_doudizhu_rules",
-      "value": "单局离线斗地主，你固定为地主并持有底牌，两名电脑合作出牌。支持单张、对子、三张及带牌、顺子、连对、飞机、四带二、炸弹和王炸。点牌选择后出牌，同型同长度且点数更大才能压过，炸弹可以跨牌型。地主先出完获胜。"
-    },
-    {
-      "name": "game_guandan_name",
-      "value": "掼蛋"
-    },
-    {
-      "name": "game_guandan_desc",
-      "value": "单局四人离线掼蛋，你与玩家三搭档，固定打二，不设进贡或跨局升级"
-    },
-    {
-      "name": "game_guandan_rules",
-      "value": "单局四人离线掼蛋，你与玩家三搭档，固定打二，不设进贡或跨局升级。红桃二可作为逢人配；支持单张、对子、三张、三带二、五张顺子、三连对、钢板、炸弹、同花顺及四王。队友接风，按出完顺序记录名次，头游所在队获胜。"
-    },
-    {
-      "name": "game_mahjong_name",
-      "value": "四人麻将"
-    },
-    {
-      "name": "game_mahjong_desc",
-      "value": "使用一百三十六张牌的离线四人麻将，无花牌、番数或分值结算"
-    },
-    {
-      "name": "game_mahjong_rules",
-      "value": "使用一百三十六张牌的离线四人麻将，无花牌、番数或分值结算。点选手牌后再点一次弃牌；可吃上家的牌、碰、明杠和暗杠，杠后补牌。四组面子加一对或七对可和牌，牌墙耗尽流局。"
-    },
-    {
       "name": "xiangqi_chu_river",
       "value": "楚河"
     },
@@ -2519,18 +2007,6 @@
     {
       "name": "game_chess_rules",
       "value": "你执白方对战电脑。点击棋子和高亮落点移动，支持王车易位、吃过路兵和兵升变，可预选后、车、象或马。不能自将，将死对方获胜；逼和、三次重复、五十回合未吃子走兵或基础子力不足自动和棋。"
-    },
-    {
-      "name": "game_ludo_name",
-      "value": "飞行棋"
-    },
-    {
-      "name": "game_ludo_desc",
-      "value": "你操控蓝色四架飞机与三名电脑对战"
-    },
-    {
-      "name": "game_ludo_rules",
-      "value": "你操控蓝色四架飞机与三名电脑对战。掷出六才能起飞，六点可再行动。外圈同色格向前跳四格，踩中敌机会送回基地；进入跑道后超出终点会折返。四架飞机先全部到达终点获胜。"
     },
     {
       "name": "spider_sets_done",
@@ -2577,42 +2053,6 @@
       "value": "将五十二张牌按红黑交替、点数递减在八列间移动，四个空当只收单张牌。可移动的整组张数由空当和空列数量决定。四个基础堆按花色从 A 到 K 收牌，全部归位获胜。"
     },
     {
-      "name": "game_onestroke_name",
-      "value": "一笔画"
-    },
-    {
-      "name": "game_onestroke_desc",
-      "value": "选择一个起点，再依次点击相连的圆点，用一条连续路线画完所有边"
-    },
-    {
-      "name": "game_onestroke_rules",
-      "value": "选择一个起点，再依次点击相连的圆点，用一条连续路线画完所有边。每条边只能经过一次，可以多次经过同一个圆点。画完全部线段获胜，走进死路时可撤销。"
-    },
-    {
-      "name": "game_hiddenobjects_name",
-      "value": "隐藏物品"
-    },
-    {
-      "name": "game_hiddenobjects_desc",
-      "value": "观察目标物品列表，在场景中分别找到每一种，找到同一图案中的任意一个即可"
-    },
-    {
-      "name": "game_hiddenobjects_rules",
-      "value": "观察目标物品列表，在场景中分别找到每一种，找到同一图案中的任意一个即可。完成六种物品获胜，误点三次失败，已经找到的类型不会重复计分。"
-    },
-    {
-      "name": "game_linerescue_name",
-      "value": "画线救援"
-    },
-    {
-      "name": "game_linerescue_desc",
-      "value": "先在画面中拖动画出保护线，再点击开始"
-    },
-    {
-      "name": "game_linerescue_rules",
-      "value": "先在画面中拖动画出保护线，再点击开始。保护线会阻挡追逐小狗的蜜蜂，总长度不能超过六百五十。坚持十秒获胜，蜜蜂接触小狗失败；开始前可清除重画。"
-    },
-    {
       "name": "picture_reference_grid",
       "value": "参照网格"
     },
@@ -2627,30 +2067,6 @@
     {
       "name": "game_picturepuzzle_rules",
       "value": "参考完整图片，点击两块碎片交换，还原场景。新局随机选择四种画面，难度改变碎片数；每幅图按难度分别记录成绩。"
-    },
-    {
-      "name": "game_idiom_name",
-      "value": "成语填字"
-    },
-    {
-      "name": "game_idiom_desc",
-      "value": "观察缺一个字的四字成语，从四个选项中选择正确汉字"
-    },
-    {
-      "name": "game_idiom_rules",
-      "value": "观察缺一个字的四字成语，从四个选项中选择正确汉字。八题全部完成获胜，答错三次结束。普通和困难模式会随机改变空缺位置。"
-    },
-    {
-      "name": "game_wordtower_name",
-      "value": "文字合成塔防"
-    },
-    {
-      "name": "game_wordtower_desc",
-      "value": "选择木、火、水或金，点击空位花费六金币建造"
-    },
-    {
-      "name": "game_wordtower_rules",
-      "value": "选择木、火、水或金，点击空位花费六金币建造。依次选择三座相同基础字塔，可合成为森、焱、淼或鑫，提升攻击。点击开始防御，自动攻击靠近的敌人，金币定时产生，清空敌军获胜，防线生命归零失败。"
     },
     {
       "name": "game_beatjump_name",
@@ -2675,30 +2091,6 @@
     {
       "name": "game_melody_rules",
       "value": "点击播放，聆听并观察四个音高的顺序，再按同样顺序点击琴键。每轮成功后多增加一个音符，完成五轮获胜。可重听当前旋律，错误三次结束。"
-    },
-    {
-      "name": "game_farm_name",
-      "value": "迷你农场"
-    },
-    {
-      "name": "game_farm_desc",
-      "value": "选择播种、浇水或收获工具后点击土地"
-    },
-    {
-      "name": "game_farm_rules",
-      "value": "选择播种、浇水或收获工具后点击土地。播种花两金币，浇水后进入下一天长成作物，未浇水的种子会枯萎。成熟作物收获赚五金币，累计收获十二次获胜。"
-    },
-    {
-      "name": "game_decorate_name",
-      "value": "家居装饰"
-    },
-    {
-      "name": "game_decorate_desc",
-      "value": "在五乘五房间中布置沙发、茶几、绿植和灯，家具占格和价格各不相同"
-    },
-    {
-      "name": "game_decorate_rules",
-      "value": "在五乘五房间中布置沙发、茶几、绿植和灯，家具占格和价格各不相同。预算二十金币，完成一张沙发、两盆绿植、一盏灯及沙发旁的茶几四个目标获胜。出售工具可移走家具并退还费用。"
     },
     {
       "name": "fishing_summary",
@@ -2733,20 +2125,8 @@
       "value": "再试一次"
     },
     {
-      "name": "art_ludo_token",
-      "value": "玩家 %d，飞机 %d"
-    },
-    {
       "name": "expansion_rearrange",
       "value": "重排并提示"
-    },
-    {
-      "name": "expansion_next_tile",
-      "value": "下一块"
-    },
-    {
-      "name": "expansion_drop_column",
-      "value": "投到第 %d 列"
     },
     {
       "name": "expansion_mahjong_tile",
@@ -2769,26 +2149,6 @@
       "value": "候车位已满，撤销后调整发车顺序"
     },
     {
-      "name": "expansion_unwind_column",
-      "value": "收卷第 %d 柱毛线"
-    },
-    {
-      "name": "expansion_choose_reel",
-      "value": "先选卷轴，再收线柱顶端有框的线团"
-    },
-    {
-      "name": "expansion_reel",
-      "value": "卷轴 %d"
-    },
-    {
-      "name": "expansion_capacity",
-      "value": "%d / %d"
-    },
-    {
-      "name": "expansion_choose_pump",
-      "value": "选择颜色吸管，再点击同色沙粒"
-    },
-    {
       "name": "expansion_crossings",
       "value": "剩余交叉 %d"
     },
@@ -2801,10 +2161,6 @@
       "value": "玩趣盒 - 六大分类，60 款单人小游戏"
     },
     {
-      "name": "app_splash_subtitle",
-      "value": "60 款单人小游戏，随手开一局。"
-    },
-    {
       "name": "settings_about_tagline",
       "value": "六大分类，60 款单人小游戏"
     },
@@ -2815,10 +2171,6 @@
     {
       "name": "expansion_remaining",
       "value": "剩余 %d · 步数 %d"
-    },
-    {
-      "name": "expansion_billiards_fouls",
-      "value": "犯规 %d / %d"
     },
     {
       "name": "expansion_errors",
@@ -2845,10 +2197,6 @@
       "value": "点击开始"
     },
     {
-      "name": "expansion_resume",
-      "value": "继续游戏"
-    },
-    {
       "name": "expansion_paused",
       "value": "游戏已暂停"
     },
@@ -2873,10 +2221,6 @@
       "value": "拼块 %d"
     },
     {
-      "name": "expansion_stack",
-      "value": "牌叠 %d，图案 %d，剩余 %d 张"
-    },
-    {
       "name": "expansion_tube",
       "value": "瓶 %d，从下到上：%s"
     },
@@ -2893,24 +2237,12 @@
       "value": "空"
     },
     {
-      "name": "expansion_selected",
-      "value": "已选中"
-    },
-    {
       "name": "expansion_cell",
       "value": "第 %d 行第 %d 列：%s"
     },
     {
-      "name": "expansion_blocked",
-      "value": "这里被阻挡，请换一个位置"
-    },
-    {
       "name": "expansion_full",
       "value": "孔位已满，可撤销后调整拆解顺序"
-    },
-    {
-      "name": "expansion_finished",
-      "value": "本局结束"
     },
     {
       "name": "expansion_controls_hint",
@@ -2925,36 +2257,12 @@
       "value": "向右"
     },
     {
-      "name": "expansion_move",
-      "value": "移动：%s"
-    },
-    {
       "name": "expansion_time",
       "value": "剩余时间 %d 秒"
     },
     {
       "name": "expansion_progress",
       "value": "进度 %d / %d"
-    },
-    {
-      "name": "expansion_reference",
-      "value": "参考图"
-    },
-    {
-      "name": "expansion_changed",
-      "value": "找出差异"
-    },
-    {
-      "name": "expansion_coins",
-      "value": "金币 %d · 房门 %d"
-    },
-    {
-      "name": "expansion_tower",
-      "value": "炮塔 %d：建造或升级"
-    },
-    {
-      "name": "expansion_repair",
-      "value": "修复房门（25 金币）"
     },
     {
       "name": "expansion_stock",
@@ -2965,48 +2273,8 @@
       "value": "归位"
     },
     {
-      "name": "expansion_clear",
-      "value": "清空选择"
-    },
-    {
-      "name": "expansion_check",
-      "value": "检查组合"
-    },
-    {
-      "name": "expansion_character",
-      "value": "目标汉字：%s"
-    },
-    {
       "name": "expansion_key",
       "value": "轨道 %d"
-    },
-    {
-      "name": "expansion_food_0",
-      "value": "饭团"
-    },
-    {
-      "name": "expansion_food_1",
-      "value": "汤面"
-    },
-    {
-      "name": "expansion_food_2",
-      "value": "烤串"
-    },
-    {
-      "name": "expansion_food_stock",
-      "value": "备餐 %d"
-    },
-    {
-      "name": "expansion_customer",
-      "value": "顾客 %d · 剩余 %d 秒"
-    },
-    {
-      "name": "expansion_money",
-      "value": "金币 %d"
-    },
-    {
-      "name": "expansion_cooking",
-      "value": "制作中"
     },
     {
       "name": "expansion_color_1",
@@ -3033,34 +2301,6 @@
       "value": "青色"
     },
     {
-      "name": "expansion_penalty_score",
-      "value": "射门 %d / 8 · 进球 %d / 5"
-    },
-    {
-      "name": "expansion_fortress_coins",
-      "value": "金币 %d"
-    },
-    {
-      "name": "expansion_pack_sword",
-      "value": "剑：2 × 1 · 3 金币 · 增加攻击"
-    },
-    {
-      "name": "expansion_pack_shield",
-      "value": "盾：1 × 2 · 3 金币 · 减少伤害"
-    },
-    {
-      "name": "expansion_pack_potion",
-      "value": "药剂：2 × 2 · 4 金币 · 每轮治疗"
-    },
-    {
-      "name": "expansion_pack_boots",
-      "value": "靴子：1 × 1 · 2 金币 · 提升攻速"
-    },
-    {
-      "name": "expansion_tower_cost",
-      "value": "建造一座字塔需要 6 金币"
-    },
-    {
       "name": "expansion_audio_retry",
       "value": "音符加载失败，点击重试"
     },
@@ -3069,16 +2309,8 @@
       "value": "步数 %d"
     },
     {
-      "name": "expansion_clear_line",
-      "value": "清除画线"
-    },
-    {
       "name": "expansion_beat_time",
       "value": "距离节拍 %d 毫秒"
-    },
-    {
-      "name": "expansion_find_objects",
-      "value": "寻找下方列出的物品，每种找到一个即可"
     },
     {
       "name": "expansion_listen",
@@ -3097,62 +2329,6 @@
       "value": "正在准备音符"
     },
     {
-      "name": "expansion_plant",
-      "value": "播种（2 金币）"
-    },
-    {
-      "name": "expansion_water",
-      "value": "浇水"
-    },
-    {
-      "name": "expansion_harvest",
-      "value": "收获（5 金币）"
-    },
-    {
-      "name": "expansion_day",
-      "value": "第 %d 天"
-    },
-    {
-      "name": "expansion_next_day",
-      "value": "进入下一天"
-    },
-    {
-      "name": "expansion_sofa",
-      "value": "沙发（6）"
-    },
-    {
-      "name": "expansion_table",
-      "value": "茶几（3）"
-    },
-    {
-      "name": "expansion_room_plant",
-      "value": "绿植（3）"
-    },
-    {
-      "name": "expansion_lamp",
-      "value": "灯（2）"
-    },
-    {
-      "name": "expansion_sell",
-      "value": "出售 / 移走"
-    },
-    {
-      "name": "expansion_room_quest_0",
-      "value": "放置一张沙发"
-    },
-    {
-      "name": "expansion_room_quest_1",
-      "value": "放置两盆绿植"
-    },
-    {
-      "name": "expansion_room_quest_2",
-      "value": "放置一盏灯"
-    },
-    {
-      "name": "expansion_room_quest_3",
-      "value": "将茶几放在沙发旁"
-    },
-    {
       "name": "expansion_cast_hint",
       "value": "抛竿后等待鱼咬钩"
     },
@@ -3169,10 +2345,6 @@
       "value": "保持张力在 5 到 95 之间"
     },
     {
-      "name": "expansion_tension",
-      "value": "鱼线张力 %d"
-    },
-    {
       "name": "expansion_reel_hold",
       "value": "按住收线，松开缓线"
     },
@@ -3185,84 +2357,12 @@
       "value": "提竿"
     },
     {
-      "name": "expansion_hand_count",
-      "value": "玩家 %d：%d 张"
-    },
-    {
-      "name": "expansion_landlord",
-      "value": "你是地主，另外两位电脑为农民"
-    },
-    {
-      "name": "expansion_guandan_team",
-      "value": "你与玩家 3 搭档 · 本局级牌为 2"
-    },
-    {
-      "name": "expansion_last_play",
-      "value": "上一手出牌"
-    },
-    {
-      "name": "expansion_play_cards",
-      "value": "出牌"
-    },
-    {
-      "name": "expansion_pass",
-      "value": "不出 / 跳过"
-    },
-    {
-      "name": "expansion_hint",
-      "value": "提示"
-    },
-    {
-      "name": "expansion_board_opponent",
-      "value": "你执下方棋子，电脑执上方棋子"
-    },
-    {
       "name": "expansion_promotion",
       "value": "兵到达底线时升变为："
     },
     {
-      "name": "expansion_wall",
-      "value": "牌墙剩余 %d 张"
-    },
-    {
-      "name": "expansion_discard",
-      "value": "最新弃牌：%s"
-    },
-    {
-      "name": "expansion_mahjong_win",
-      "value": "和牌"
-    },
-    {
-      "name": "expansion_pong",
-      "value": "碰"
-    },
-    {
-      "name": "expansion_chi",
-      "value": "吃法 %d"
-    },
-    {
-      "name": "expansion_kong",
-      "value": "明杠"
-    },
-    {
-      "name": "expansion_closed_kong",
-      "value": "所选牌暗杠"
-    },
-    {
-      "name": "expansion_die",
-      "value": "骰子点数 %d"
-    },
-    {
-      "name": "expansion_roll",
-      "value": "掷骰子"
-    },
-    {
       "name": "expansion_draw_game",
       "value": "和局"
-    },
-    {
-      "name": "expansion_player_wins",
-      "value": "玩家 %d 获胜"
     },
     {
       "name": "expansion_jump",
@@ -3281,10 +2381,6 @@
       "value": "振翅"
     },
     {
-      "name": "expansion_upgrade",
-      "value": "升级火力（20 金币）"
-    },
-    {
       "name": "expansion_drift",
       "value": "漂移换向"
     },
@@ -3297,36 +2393,12 @@
       "value": "油门"
     },
     {
-      "name": "expansion_fight",
-      "value": "战斗"
-    },
-    {
-      "name": "expansion_pack_stats",
-      "value": "金币 %d · 生命 %d · 波次 %d / %d"
-    },
-    {
-      "name": "expansion_player",
-      "value": "玩家 %d"
-    },
-    {
-      "name": "expansion_turn",
-      "value": "轮到玩家 %d"
-    },
-    {
       "name": "expansion_health",
       "value": "生命 %d"
     },
     {
       "name": "expansion_match_score",
       "value": "己方 %d · 对方 %d"
-    },
-    {
-      "name": "expansion_strokes",
-      "value": "杆数 %d / %d"
-    },
-    {
-      "name": "expansion_tug_position",
-      "value": "绳标位置 %d"
     },
     {
       "name": "game_settings_title",
@@ -3366,7 +2438,7 @@
     },
     {
       "name": "game_tetris_rules",
-      "value": "用左右按钮移动方块，旋转按钮调整方向，点击快速下落立即落地。填满一整行即可消除并得分；堆到顶部时游戏结束。可在设置中调整难度、暂停或重开。"
+      "value": "左右移动、顺或逆时针旋转下落几何块，支持暂存与缓降，点击落到底立即锁定。填满一整行即可消除并得分；堆至顶部时本局结束。可在设置中调整难度、暂停或重开。"
     },
     {
       "name": "game_2048_rules",
@@ -3374,7 +2446,7 @@
     },
     {
       "name": "game_whackmole_rules",
-      "value": "每档均挑战30秒。点击地鼠得分，点空洞扣分；难度越高出现与消失越快，每档分别记录最高分。"
+      "value": "每档均挑战30秒。点击冒出的萌芽精灵得分，误点空洞扣分；难度越高出现与缩回越快，每档分别记录最高分。"
     },
     {
       "name": "game_minesweeper_rules",
@@ -3399,10 +2471,6 @@
     {
       "name": "game_memorycard_rules",
       "value": "每次点击翻开两张卡片，相同的卡片会保持翻开，不同的卡片会重新盖上。记住图案的位置，找齐所有配对即可完成，尝试用更少的次数获胜。可在设置中调整难度或重开。"
-    },
-    {
-      "name": "game_jumpjump_rules",
-      "value": "按住蓄力，松手跳向下一座平台；按住越久，跳得越远。落在平台上可得分，落空则游戏结束。可在设置中调整难度或重开。"
     },
     {
       "name": "game_brickbreaker_rules",
@@ -3445,134 +2513,6 @@
       "value": "声音已关闭，请观察按键高亮并重复顺序"
     },
     {
-      "name": "lan_title",
-      "value": "局域网联机"
-    },
-    {
-      "name": "lan_description",
-      "value": "两台设备连接同一 Wi-Fi，并打开同一款游戏。使用热点时，由连接热点的设备创建房间。将房间的 IPv4 地址告诉对方加入。"
-    },
-    {
-      "name": "lan_collapse",
-      "value": "收起"
-    },
-    {
-      "name": "lan_host",
-      "value": "创建房间"
-    },
-    {
-      "name": "lan_join",
-      "value": "加入"
-    },
-    {
-      "name": "lan_address_label",
-      "value": "房主 IPv4 地址"
-    },
-    {
-      "name": "lan_address_placeholder",
-      "value": "例如 192.168.1.10"
-    },
-    {
-      "name": "lan_hosting",
-      "value": "等待对手加入"
-    },
-    {
-      "name": "lan_hosting_hint",
-      "value": "让对方打开同一款游戏，输入以下任一地址加入。"
-    },
-    {
-      "name": "lan_connecting",
-      "value": "正在连接…"
-    },
-    {
-      "name": "lan_connected_player",
-      "value": "已联机 · 你是玩家 %1$d"
-    },
-    {
-      "name": "lan_connected_hint",
-      "value": "操作自己的一方，双方会同步当前棋局。"
-    },
-    {
-      "name": "lan_pending",
-      "value": "正在同步回合…"
-    },
-    {
-      "name": "lan_cancel",
-      "value": "取消联机"
-    },
-    {
-      "name": "lan_leave",
-      "value": "退出联机"
-    },
-    {
-      "name": "lan_back_local",
-      "value": "返回同屏"
-    },
-    {
-      "name": "lan_disconnected",
-      "value": "连接已断开"
-    },
-    {
-      "name": "lan_disconnected_hint",
-      "value": "请重新创建或加入房间，或返回同屏双人模式。"
-    },
-    {
-      "name": "lan_error",
-      "value": "连接失败"
-    },
-    {
-      "name": "lan_error_invalid_address",
-      "value": "请输入有效的 IPv4 地址，例如 192.168.1.10。"
-    },
-    {
-      "name": "lan_error_network",
-      "value": "请检查两台设备处于同一局域网，房主仍在等待加入，然后重试。"
-    },
-    {
-      "name": "lan_error_mismatch",
-      "value": "双方游戏或版本不一致，请打开同一款游戏并更新到相同版本。"
-    },
-    {
-      "name": "lan_error_protocol",
-      "value": "收到异常联机数据，连接已关闭。请重新创建或加入房间。"
-    },
-    {
-      "name": "lan_error_background",
-      "value": "应用进入后台，联机已结束。请重新创建或加入房间。"
-    },
-    {
-      "name": "lan_error_no_address",
-      "value": "未找到局域网 IPv4 地址。请连接 Wi-Fi；使用热点时，由连接热点的设备创建房间。"
-    },
-    {
-      "name": "lan_error_busy",
-      "value": "房间已有对手，无法加入。请加入其他房间。"
-    },
-    {
-      "name": "lan_restart_request",
-      "value": "请求再来一局"
-    },
-    {
-      "name": "lan_restart_waiting",
-      "value": "已请求再来一局，等待对方同意"
-    },
-    {
-      "name": "lan_restart_requested",
-      "value": "对方希望再来一局"
-    },
-    {
-      "name": "lan_restart_accept",
-      "value": "同意再来一局"
-    },
-    {
-      "name": "lan_replay_wait",
-      "value": "等待对方同意"
-    },
-    {
-      "name": "lan_permission_reason",
-      "value": "用于在同一 Wi-Fi 或热点下创建或加入游戏房间。"
-    },
-    {
       "name": "computer_mode",
       "value": "人机对战"
     },
@@ -3585,44 +2525,12 @@
       "value": "轮到你操作"
     },
     {
-      "name": "computer_mahjong_reaction",
-      "value": "请选择和牌、吃碰杠，或跳过"
-    },
-    {
-      "name": "computer_doudizhu",
-      "value": "你是地主，另外两位由电脑控制。"
-    },
-    {
-      "name": "computer_guandan",
-      "value": "你与电脑 3 组队，对战电脑 2 和电脑 4。"
-    },
-    {
-      "name": "computer_mahjong",
-      "value": "你控制玩家 1，其余三家由电脑控制。"
-    },
-    {
       "name": "computer_xiangqi",
       "value": "你执红棋，电脑执黑棋。"
     },
     {
       "name": "computer_chess",
       "value": "你执白棋，电脑执黑棋。"
-    },
-    {
-      "name": "computer_ludo",
-      "value": "你控制玩家 1 的四架飞机，其余三队由电脑控制。"
-    },
-    {
-      "name": "computer_hand_count",
-      "value": "电脑 %d：%d 张"
-    },
-    {
-      "name": "computer_last_play",
-      "value": "电脑 %d 的出牌"
-    },
-    {
-      "name": "computer_your_last_play",
-      "value": "你的出牌"
     },
     {
       "name": "settings_sound_volume",
@@ -3730,19 +2638,15 @@
     },
     {
       "name": "game_tetris_brief",
-      "value": "旋转方块消行"
+      "value": "堆叠落块消行"
     },
     {
       "name": "game_whackmole_brief",
-      "value": "看准地鼠再点"
+      "value": "看准精灵快拍"
     },
     {
       "name": "game_minesweeper_brief",
       "value": "推理标记地雷"
-    },
-    {
-      "name": "game_jumpjump_brief",
-      "value": "蓄力跳上平台"
     },
     {
       "name": "game_brickbreaker_brief",
@@ -3825,10 +2729,6 @@
       "value": "记住数字顺序"
     },
     {
-      "name": "game_missing_brief",
-      "value": "找回缺失数字"
-    },
-    {
       "name": "game_reaction_brief",
       "value": "等信号再点击"
     },
@@ -3881,28 +2781,12 @@
       "value": "推箱到达目标"
     },
     {
-      "name": "game_pipes_brief",
-      "value": "旋转接通管道"
-    },
-    {
-      "name": "game_roomdefense_brief",
-      "value": "布置防线守房"
-    },
-    {
-      "name": "game_basketball_brief",
-      "value": "瞄准篮筐投球"
-    },
-    {
       "name": "game_solitaire_brief",
       "value": "红黑交替理牌"
     },
     {
       "name": "game_rhythm_brief",
       "value": "跟随节奏点击"
-    },
-    {
-      "name": "game_restaurant_brief",
-      "value": "按单制作餐点"
     },
     {
       "name": "game_linktiles_brief",
@@ -3917,20 +2801,8 @@
       "value": "点击成组色块"
     },
     {
-      "name": "game_slotpair_brief",
-      "value": "收集配对图块"
-    },
-    {
       "name": "game_buscolor_brief",
       "value": "匹配乘客上车"
-    },
-    {
-      "name": "game_yarn_brief",
-      "value": "收集同色毛线"
-    },
-    {
-      "name": "game_sand_brief",
-      "value": "吸走同色沙粒"
     },
     {
       "name": "game_untangle_brief",
@@ -3965,28 +2837,12 @@
       "value": "瞄准敌方坦克"
     },
     {
-      "name": "game_fortress_brief",
-      "value": "布置火力守城"
-    },
-    {
       "name": "game_survival_brief",
       "value": "走位躲避敌群"
     },
     {
-      "name": "game_billiards_brief",
-      "value": "瞄准击球入袋"
-    },
-    {
-      "name": "game_penalty_brief",
-      "value": "瞄准球门射门"
-    },
-    {
       "name": "game_pingpong_brief",
       "value": "移动挡板接球"
-    },
-    {
-      "name": "game_bowling_brief",
-      "value": "投球击倒球瓶"
     },
     {
       "name": "game_drift_brief",
@@ -4015,10 +2871,6 @@
     {
       "name": "game_freecell_brief",
       "value": "借助空当理牌"
-    },
-    {
-      "name": "game_linerescue_brief",
-      "value": "画线守护小狗"
     },
     {
       "name": "game_picturepuzzle_brief",
@@ -4129,10 +2981,6 @@
       "value": "用时 %s 秒 · 最佳 %s 秒"
     },
     {
-      "name": "record_mode_score",
-      "value": "本档最佳：%d"
-    },
-    {
       "name": "nonogram_fill",
       "value": "填格"
     },
@@ -4141,32 +2989,8 @@
       "value": "标空"
     },
     {
-      "name": "nonogram_logic",
-      "value": "题目已通过行列逻辑校验"
-    },
-    {
       "name": "hanoi_goal",
       "value": "目标柱 %d · 最少 %d 步"
-    },
-    {
-      "name": "replay_image",
-      "value": "画面 %d"
-    },
-    {
-      "name": "survival_upgrade",
-      "value": "升级点：%d"
-    },
-    {
-      "name": "survival_power",
-      "value": "攻击 +1（20）"
-    },
-    {
-      "name": "survival_rate",
-      "value": "射速提升（20）"
-    },
-    {
-      "name": "survival_heal",
-      "value": "恢复生命（20）"
     },
     {
       "name": "fishing_species_1",
@@ -4191,10 +3015,6 @@
     {
       "name": "fishing_species_6",
       "value": "疾跃鱼：短按收线"
-    },
-    {
-      "name": "fishing_log",
-      "value": "本局钓获 %d 种鱼"
     },
     {
       "name": "sudoku_rating_0",
@@ -4347,6 +3167,342 @@
     {
       "name": "mahjongsolitaire_stuck",
       "value": "剩余的牌互相遮挡，无法通过重排继续。"
+    },
+    {
+      "name": "hillclimb_fuel",
+      "value": "油量 %d%%"
+    },
+    {
+      "name": "sudoku_undo",
+      "value": "撤销"
+    },
+    {
+      "name": "sudoku_notes",
+      "value": "笔记"
+    },
+    {
+      "name": "sudoku_hint_fill",
+      "value": "提示"
+    },
+    {
+      "name": "tetris_hold",
+      "value": "暂存"
+    },
+    {
+      "name": "tetris_soft_drop",
+      "value": "缓降"
+    },
+    {
+      "name": "tetris_rotate_ccw",
+      "value": "逆时针旋转"
+    },
+    {
+      "name": "game2048_milestone_title",
+      "value": "达成 2048！"
+    },
+    {
+      "name": "game2048_milestone_desc",
+      "value": "恭喜合成 2048！要继续挑战更高分，还是重新开始一局？"
+    },
+    {
+      "name": "game2048_keep_playing",
+      "value": "继续挑战"
+    },
+    {
+      "name": "chess_in_check",
+      "value": "将军！"
+    },
+    {
+      "name": "home_favorites",
+      "value": "我的收藏"
+    },
+    {
+      "name": "cat_favorites",
+      "value": "收藏"
+    },
+    {
+      "name": "favorite_add_a11y",
+      "value": "添加收藏"
+    },
+    {
+      "name": "favorite_remove_a11y",
+      "value": "取消收藏"
+    },
+    {
+      "name": "profile_stat_streak",
+      "value": "连续游玩"
+    },
+    {
+      "name": "profile_streak_days",
+      "value": "%d 天"
+    },
+    {
+      "name": "profile_achievements_title",
+      "value": "成就勋章"
+    },
+    {
+      "name": "profile_achievements_progress",
+      "value": "已解锁 %d/%d"
+    },
+    {
+      "name": "ach_first_play_title",
+      "value": "初次启程"
+    },
+    {
+      "name": "ach_first_play_desc",
+      "value": "开启你的第一局游戏"
+    },
+    {
+      "name": "ach_explorer_10_title",
+      "value": "涉猎广泛"
+    },
+    {
+      "name": "ach_explorer_10_desc",
+      "value": "体验 10 款不同游戏"
+    },
+    {
+      "name": "ach_collector_30_title",
+      "value": "半壁江山"
+    },
+    {
+      "name": "ach_collector_30_desc",
+      "value": "体验一半合集游戏"
+    },
+    {
+      "name": "ach_master_60_title",
+      "value": "全图鉴达人"
+    },
+    {
+      "name": "ach_master_60_desc",
+      "value": "体验合集全部游戏"
+    },
+    {
+      "name": "ach_starts_50_title",
+      "value": "乐在其中"
+    },
+    {
+      "name": "ach_starts_50_desc",
+      "value": "累计开局达到 50 局"
+    },
+    {
+      "name": "ach_hour_player_title",
+      "value": "沉浸时光"
+    },
+    {
+      "name": "ach_hour_player_desc",
+      "value": "累计游玩达到 1 小时"
+    },
+    {
+      "name": "ach_streak_3_title",
+      "value": "三日相伴"
+    },
+    {
+      "name": "ach_streak_3_desc",
+      "value": "连续 3 天开启游戏"
+    },
+    {
+      "name": "ach_streak_7_title",
+      "value": "一周常客"
+    },
+    {
+      "name": "ach_streak_7_desc",
+      "value": "连续 7 天开启游戏"
+    },
+    {
+      "name": "mode_minesweeper_easy",
+      "value": "初级 9×9"
+    },
+    {
+      "name": "mode_minesweeper_normal",
+      "value": "中级 12×12"
+    },
+    {
+      "name": "mode_minesweeper_hard",
+      "value": "高级 16×16"
+    },
+    {
+      "name": "mode_spider_rules",
+      "value": "花色模式"
+    },
+    {
+      "name": "mode_spider_easy",
+      "value": "单花色"
+    },
+    {
+      "name": "mode_spider_normal",
+      "value": "双花色"
+    },
+    {
+      "name": "mode_spider_hard",
+      "value": "四花色"
+    },
+    {
+      "name": "card_auto_complete",
+      "value": "一键收牌"
+    },
+    {
+      "name": "match3_combo",
+      "value": "连锁 x%d"
+    },
+    {
+      "name": "match3_hint_action",
+      "value": "提示"
+    },
+    {
+      "name": "chess_side_first_xiangqi",
+      "value": "先手 执红"
+    },
+    {
+      "name": "chess_side_first_chess",
+      "value": "先手 执白"
+    },
+    {
+      "name": "chess_side_second_black",
+      "value": "后手 执黑"
+    },
+    {
+      "name": "chess_captured_opponent",
+      "value": "对手吃子"
+    },
+    {
+      "name": "chess_captured_you",
+      "value": "已吃子"
+    },
+    {
+      "name": "sokoban_campaign_status",
+      "value": "目标 %1$d/%2$d · 推 %3$d/%4$d · %5$d步"
+    },
+    {
+      "name": "sokoban_stars_summary",
+      "value": "总星数 %1$d/%2$d"
+    },
+    {
+      "name": "sokoban_result_stars",
+      "value": "%1$s · %2$d步 · 推 %3$d/%4$d"
+    },
+    {
+      "name": "daily_challenge_pill_done",
+      "value": "每日挑战 %1$s · 已完成"
+    },
+    {
+      "name": "daily_challenge_pill_win",
+      "value": "每日挑战 %1$s · 通关即可"
+    },
+    {
+      "name": "daily_challenge_pill_score",
+      "value": "每日挑战 %1$s · 目标 %2$d 分"
+    },
+    {
+      "name": "daily_challenge_title",
+      "value": "每日挑战"
+    },
+    {
+      "name": "daily_challenge_desc_score",
+      "value": "%1$s · 达到 %2$d 分"
+    },
+    {
+      "name": "daily_challenge_desc_win",
+      "value": "%1$s · 通关本局"
+    },
+    {
+      "name": "daily_challenge_streak_label",
+      "value": "已连签 %d 天"
+    },
+    {
+      "name": "daily_challenge_done",
+      "value": "已完成"
+    },
+    {
+      "name": "daily_challenge_play",
+      "value": "去挑战"
+    },
+    {
+      "name": "daily_calendar_title",
+      "value": "%1$d年%2$d月 挑战日历"
+    },
+    {
+      "name": "daily_calendar_progress",
+      "value": "本月已完成 %1$d 天 · 连签 %2$d 天"
+    },
+    {
+      "name": "daily_medal_gold",
+      "value": "金牌"
+    },
+    {
+      "name": "daily_medal_silver",
+      "value": "银牌"
+    },
+    {
+      "name": "daily_medal_bronze",
+      "value": "铜牌"
+    },
+    {
+      "name": "daily_medal_none",
+      "value": "距铜牌差 %d 天"
+    },
+    {
+      "name": "settings_backup",
+      "value": "备份与恢复"
+    },
+    {
+      "name": "settings_backup_desc",
+      "value": "导出或导入本地存档、战绩与设置"
+    },
+    {
+      "name": "settings_backup_sheet_desc",
+      "value": "备份数据仅保存在本地文件或文本中，不上传云端。"
+    },
+    {
+      "name": "settings_backup_export_file",
+      "value": "导出备份文件"
+    },
+    {
+      "name": "settings_backup_import_file",
+      "value": "从文件导入"
+    },
+    {
+      "name": "settings_backup_generate_text",
+      "value": "生成备份文本"
+    },
+    {
+      "name": "settings_backup_import_text",
+      "value": "从文本恢复"
+    },
+    {
+      "name": "settings_backup_placeholder",
+      "value": "粘贴 JSON 备份文本或点击“生成备份文本”"
+    },
+    {
+      "name": "settings_backup_export_done",
+      "value": "备份文件已导出"
+    },
+    {
+      "name": "settings_backup_export_failed",
+      "value": "导出失败，请重试"
+    },
+    {
+      "name": "settings_backup_text_ready",
+      "value": "已生成备份文本，可复制保存"
+    },
+    {
+      "name": "settings_backup_import_confirm_title",
+      "value": "确认恢复备份"
+    },
+    {
+      "name": "settings_backup_import_confirm_desc",
+      "value": "恢复将覆盖当前本地战绩、存档与设置，是否继续？"
+    },
+    {
+      "name": "settings_backup_import_action",
+      "value": "确认恢复"
+    },
+    {
+      "name": "settings_backup_import_invalid",
+      "value": "备份格式无效或已损坏"
+    },
+    {
+      "name": "settings_backup_import_done",
+      "value": "备份恢复成功"
     }
   ]
 }

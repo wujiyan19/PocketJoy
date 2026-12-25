@@ -54,8 +54,9 @@ async function main() {
     const s=scene();s.root.children.count=()=>0;const c=setup(async()=>s);
     assert.equal(await c.load('bad',background),false);assert(c.failed);assert.equal(s.destroyed,1);assert.equal(c.scene,null);
   });
-  for(const name of ['jump','jump_dark','rolling','rolling_dark','blackhole','blackhole_dark']) await test(name+' GLB buffers, camera and texture-free material are valid',()=>{
+  for(const name of ['jump','jump_dark','rolling','blackhole']) await test(name+' GLB buffers, camera and texture-free material are valid',()=>{
     if(name.startsWith('jump')) assert(!fs.existsSync(`entry/src/main/resources/rawfile/toy/${name}.glb`));
+    if(name==='rolling'||name==='blackhole') assert(!fs.existsSync(`entry/src/main/resources/rawfile/toy/${name}_dark.glb`));
     const data=fs.readFileSync(`${name.startsWith('jump') ? 'archive/jumpjump/resources' : 'entry/src/main/resources'}/rawfile/toy/${name}.glb`);
     assert.equal(data.readUInt32LE(0),0x46546c67);assert.equal(data.readUInt32LE(4),2);assert.equal(data.readUInt32LE(8),data.length);
     const length=data.readUInt32LE(12),g=JSON.parse(data.subarray(20,20+length).toString());
@@ -66,10 +67,11 @@ async function main() {
     for(const view of g.bufferViews)assert(view.byteOffset+view.byteLength<=g.buffers[0].byteLength);
     for(const accessor of g.accessors){const width=accessor.type==='VEC3'?3:1,bytes=accessor.componentType===5126?4:2;assert(accessor.count*width*bytes<=g.bufferViews[accessor.bufferView].byteLength);}
     const names=new Set(g.nodes.map(n=>n.name));assert(names.has('ToyCamera'));
-    const required=name.startsWith('jump')?['player','shadow',...Array.from({length:14},(_,i)=>'platform'+i)]:name.startsWith('blackhole')?
-      ['hole',...Array.from({length:55},(_,i)=>['prop'+i,'shadow'+i,'edible'+i]).flat()]:['ball','goal','wall0','wall1','wall2','hole0','hole1','hole2'];
+    const required=name.startsWith('jump')?['player','shadow',...Array.from({length:14},(_,i)=>'platform'+i)]:name==='blackhole'?
+      ['theme_light','theme_dark','hole',...Array.from({length:55},(_,i)=>['prop'+i,'shadow'+i,'shadow'+i+'_light','shadow'+i+'_dark','edible'+i]).flat()]:
+      ['theme_light','theme_dark','ball','goal','wall0','wall1','wall2','hole0','hole1','hole2'];
     for(const node of required)assert(names.has(node),node);
-    assert(data.length<(name.startsWith('blackhole')?600000:500000),'per-scene mobile resource budget');
+    assert(data.length<(name.startsWith('jump')?500000:250000),'per-scene mobile resource budget');
   });
   console.log(`${count}/${count} toy scene checks passed`);
 }

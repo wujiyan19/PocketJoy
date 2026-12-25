@@ -1,4 +1,4 @@
-import { ExpansionPiece, ExpansionState } from './ExpansionState';
+import { ExpansionPiece, ExpansionState, snapshotExpansion } from './ExpansionState';
 import { RandomSource, SeededRandom } from './RandomSource';
 
 class ScrewBeam {
@@ -20,15 +20,27 @@ export class ExpansionScrews {
       screw.x - radius < p.x + p.w && screw.y + radius > p.y && screw.y - radius < p.y + p.h);
   }
 
-  static start(s: ExpansionState, random: RandomSource): void {
-    let seed: number = 1 + Math.min(999998, Math.max(0, Math.floor(random.next() * 999999)));
+  static findHardSeed(level: number, initialSeed: number): number {
+    let seed: number = 1 + Math.min(999998, Math.max(0, Math.floor(initialSeed) % 999999));
+    const trial: ExpansionState = new ExpansionState();
+    trial.id = 'screwout';
+    trial.level = level;
     for (let attempt: number = 0; attempt < 32; attempt++) {
-      ExpansionScrews.build(s, seed, 2);
-      if (s.level !== 2 || !ExpansionScrews.greedyClears(s)) { return; }
+      ExpansionScrews.build(trial, seed, 2);
+      if (level !== 2 || !ExpansionScrews.greedyClears(trial)) { return seed; }
       seed = (seed + 7918) % 999999 + 1;
     }
-    // A verified planning deal bounds generation time even for a constant random source.
-    ExpansionScrews.build(s, 14, 2);
+    return 14;
+  }
+
+  static startWithSeed(s: ExpansionState, seed: number): void {
+    ExpansionScrews.build(s, seed, 2);
+  }
+
+  static start(s: ExpansionState, random: RandomSource): void {
+    const initialSeed: number = Math.min(999998, Math.max(0, Math.floor(random.next() * 999999)));
+    const seed: number = ExpansionScrews.findHardSeed(s.level, initialSeed);
+    ExpansionScrews.build(s, seed, 2);
   }
 
   private static pick(random: RandomSource, count: number): number {
@@ -93,7 +105,7 @@ export class ExpansionScrews {
   }
 
   private static greedyClears(s: ExpansionState): boolean {
-    const trial: ExpansionState = JSON.parse(JSON.stringify(s)) as ExpansionState;
+    const trial: ExpansionState = snapshotExpansion(s);
     while (trial.outcome === 0) {
       const counts: number[] = new Array<number>(6).fill(0);
       trial.tray.forEach((id: number) => {

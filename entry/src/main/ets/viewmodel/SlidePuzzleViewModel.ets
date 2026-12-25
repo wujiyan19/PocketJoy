@@ -12,6 +12,7 @@ import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { SlidePuzzleRules } from '../model/game/SlidePuzzleModel';
 import { RandomSource, RealRandom } from '../model/game/RandomSource';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
+import { LocalGameSave } from '../common/LocalGameSave';
 
 const GAME_ID = 'slidepuzzle';
 
@@ -37,6 +38,8 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   /** 退出确认弹窗显隐（F2：对局中返回需确认，防误丢步数进度） */
   @Trace confirmExit: boolean = false;
+  @Trace resumePending: boolean = false;
+  private savedGameRevision: number = GameDataManager.getSavedGameRevision();
 
   private rules: SlidePuzzleRules;
   private rng: RandomSource;
@@ -63,6 +66,10 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
 
   startGame(): void {
     gameSound.stop(GAME_ID);
+    this.confirmExit = false;
+    this.resumePending = false;
+    this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    LocalGameSave.clear(GAME_ID, this.savedGameRevision);
     this.best = GameDataManager.getBestCount(GAME_ID, this.difficulty);
     this.unclassifiedScore = GameDataManager.getUnclassifiedScore(GAME_ID);
     this.rules = new SlidePuzzleRules(this.getSize());
@@ -79,7 +86,7 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
   canMove(r: number, c: number): boolean { return this.rules.canMove(this.board, r, c); }
 
   tapCell(r: number, c: number): void {
-    if (this.status === GameStatus.OVER) { return; }
+    if (this.status === GameStatus.OVER || this.confirmExit || this.resumePending) { return; }
     if (!this.rules.canMove(this.board, r, c)) { return; }
     this.board = this.rules.tap(this.board, r, c);
     this.steps++;
@@ -87,6 +94,7 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
     if (this.rules.isSolved(this.board)) {
       gameSound.play(GAME_ID, GameSoundEvent.WIN);
       this.status = GameStatus.OVER;
+      LocalGameSave.clear(GAME_ID, this.savedGameRevision);
       GameDataManager.recordBestCount(GAME_ID, this.difficulty, this.steps);
       this.best = GameDataManager.getBestCount(GAME_ID, this.difficulty);
       GameDataManager.updateHighScore(GAME_ID, this.rules.score(this.steps));
@@ -101,6 +109,8 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
   // —— GameLifecycleObserver（完成才计分、无定时器：切后台无需暂停/结算）——
   onAppHidden(): void {
     gameSound.stop(GAME_ID);
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
   onAppShown(): void {
@@ -115,6 +125,7 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
 
   /** 页面返回按钮与系统侧滑共用：进行中弹确认（进度无保存机制，防误退），其余放行 */
   requestBack(): boolean {
+    if (this.resumePending) { return false; }
     if (!GameDataManager.getSetting('confirmExitEnabled', true)) { return false; }
     if (this.status === GameStatus.PLAYING) {
       gameSound.stop(GAME_ID); this.confirmExit = true;
@@ -129,9 +140,26 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
 
   /** 页面销毁：无定时器可停（保持全部 VM 的 dispose 形态统一） */
   dispose(): void {
+    LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
+      this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
   }
 
-  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit; }
+  isPlayTimeActive(): boolean { return this.status === GameStatus.PLAYING && !this.confirmExit && !this.resumePending; }
+
+  offerSavedGame(): boolean {
+    const payload: string = GameDataManager.getSavedGame(GAME_ID);
+    if (payload.length === 0) { return false; }
+    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+      LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
+      return false;
+    }
+    this.resumePending = true;
+    return true;
+  }
+
+  continueSavedGame(): void {
+    this.resumePending = false;
+  }
 
   hasProgress(): boolean { return this.status !== GameStatus.OVER && this.steps > 0; }
 
@@ -180,6 +208,8 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
       this.status = s.status;
       this.difficulty = s.difficulty;
       this.confirmExit = false;
+      this.resumePending = false;
+      this.savedGameRevision = GameDataManager.getSavedGameRevision();
       this.rules = new SlidePuzzleRules(this.getSize());
       return true;
     } catch (e) {
