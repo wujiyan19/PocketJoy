@@ -20,6 +20,7 @@
 .hypium/
 .test-screenshots/
 /.audit/
+/.security/
 /signing.local.json
 
 # 安装包与本地签名材料
@@ -34,6 +35,10 @@
 /docs/screenshots/*.jpeg
 /docs/screenshots/*.jpg
 /docs/screenshots/*.png
+/docs/screenshots/*.json
+/docs/device-acceptance/**/*.jpeg
+/docs/device-acceptance/**/*.jpg
+/docs/device-acceptance/**/*.png
 /docs/device-acceptance/**/raw/
 /docs/device-acceptance/**/current-layout.json
 /docs/device-acceptance/three-settlements-2026-10-14/*
