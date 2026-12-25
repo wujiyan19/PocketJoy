@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const sharp = require('C:/Users/29186/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/sharp');
+const sharp = require(process.env.LITTLEGAMES_SHARP || 'sharp');
 const root = path.resolve(__dirname, '../../..');
 const source = relative => path.join(root, relative);
 const original = relative => path.join(__dirname, 'before', relative);

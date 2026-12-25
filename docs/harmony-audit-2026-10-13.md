@@ -52,7 +52,7 @@
 ### R1 — 签名 Profile 为 debug 类型【CRITICAL / 上架被拒】
 
 - **位置**：`build-profile.json5:2-17` → `signingConfigs[0].material.profile`
-- **证据**：指向 `C:\Users\29186\.ohos\config\default_LittleGames_...p7b`，实测其载荷含 `"type":"debug"`、`"apl":"normal"`、`"app-feature":"hos_normal_app"`、`bundle-name: com.littlegames.collection`；`keyAlias` 为 `debugKey`
+- **证据**：指向 `<USER_HOME>\.ohos\config\default_LittleGames_...p7b`，实测其载荷含 `"type":"debug"`、`"apl":"normal"`、`"app-feature":"hos_normal_app"`、`bundle-name: com.littlegames.collection`；`keyAlias` 为 `debugKey`
 - **机理**：工程唯一签名配置指向 DevEco 自动生成的**调试**证书与调试 Profile。调试 Profile 由 IDE 本地生成、绑定特定设备指纹白名单，不具备分发资质
 - **后果**：AGC 上架校验直接拒绝；即便强行提交，安装到未登记设备会因 Profile 校验失败而无法安装。**当前唯一的上架一票否决项**
 - **修复**：在 AGC 申请发布证书与发布 Profile，新增独立 `signingConfig` 而非覆盖调试配置：
