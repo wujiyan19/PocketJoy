@@ -85,7 +85,7 @@ function rolling(){let ns=open('rollingball');c.capture('rollingball-before');
       ns=c.capture('rollingball-motion');if(result(ns)){solved('rollingball');return;}
       const area=c.bounds(ns.find(n=>n.id==='toy-rolling-scene')),scale=(area[2]-area[0])/360;
       const png=c.path.join(c.dir,'rollingball-motion.jpeg');
-      const p=JSON.parse(c.cp.execFileSync('C:/Users/29186/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe',
+      const p=JSON.parse(c.cp.execFileSync(process.env.LITTLEGAMES_PYTHON||'python',
         ['scripts/toy-ball-pixels.py',png,JSON.stringify(area)],{encoding:'utf8'}));
       const x=(p.x-area[0])/scale,y=(p.y-area[1])/scale;
       c.log('toy-ball-observed',{x,y,waypoint:[tx,ty],pixels:p.pixels});

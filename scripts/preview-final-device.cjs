@@ -2,7 +2,7 @@
 // This script does not operate the phone or synthesize game screens.
 const fs = require('node:fs');
 const path = require('node:path');
-const sharp = require('C:/Users/29186/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/sharp');
+const sharp = require(process.env.LITTLEGAMES_SHARP || 'sharp');
 const dir = path.resolve(process.argv[2] || 'docs/device-acceptance/final-2026-10-08');
 const report = JSON.parse(fs.readFileSync(path.join(dir, 'catalog.json')));
 const entries = report.passed;

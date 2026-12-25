@@ -9,7 +9,7 @@ module.exports = c => {
     const input = c.path.join(scratch, 'request.json');
     c.fs.writeFileSync(input, JSON.stringify({ file, theme: process.env.LITTLEGAMES_THREE_THEME || 'dark', boxes: nodes.map(c.bounds), references: names.map(name => typeof name === 'string' ? ({ name, file: resolveSvg('base', name) }) : name) }));
     return JSON.parse(c.cp.execFileSync(process.execPath, [c.path.join(__dirname, 'device-three-vision.cjs'), input], {
-      encoding: 'utf8', timeout: 30000, env: { ...process.env, NODE_PATH: 'C:/Users/29186/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules' }
+      encoding: 'utf8', timeout: 30000, env: { ...process.env, NODE_PATH: process.env.LITTLEGAMES_NODE_PATH || process.env.NODE_PATH || '' }
     }));
   };
   const classify = (nodes, names) => samples(nodes, names).map(s => s.match);
@@ -17,7 +17,7 @@ module.exports = c => {
     const input = c.path.join(scratch, 'red-text-request.json');
     c.fs.writeFileSync(input, JSON.stringify({ operation: 'red-text', file, boxes: nodes.map(c.bounds) }));
     return JSON.parse(c.cp.execFileSync(process.execPath, [c.path.join(__dirname, 'device-three-vision.cjs'), input], {
-      encoding: 'utf8', timeout: 30000, env: { ...process.env, NODE_PATH: 'C:/Users/29186/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules' }
+      encoding: 'utf8', timeout: 30000, env: { ...process.env, NODE_PATH: process.env.LITTLEGAMES_NODE_PATH || process.env.NODE_PATH || '' }
     }));
   };
   const opacity = (node, ns) => ns.filter(p => p === node || node.hierarchy?.startsWith(p.hierarchy + ',')).reduce((v, p) => v * Number(p.opacity || 1), 1);

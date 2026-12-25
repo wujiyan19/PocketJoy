@@ -1,6 +1,6 @@
 /* Real rendered UI on an explicit HDC target. Never imports rules or reads app files. */
 const c=require('./device-toy-art.cjs');
-const python=process.env.LITTLEGAMES_PIXEL_PYTHON||'C:/Users/29186/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe';
+const python=process.env.LITTLEGAMES_PIXEL_PYTHON||process.env.LITTLEGAMES_PYTHON||'python';
 function screenshot(tag){c.shell('snapshot_display','-f','/data/local/tmp/lg-chase.jpeg');const file=c.path.join(c.dir,tag+'.jpeg');c.run('file','recv','/data/local/tmp/lg-chase.jpeg',file);return file;}
 function pixels(file,area,game){return JSON.parse(c.cp.execFileSync(python,['scripts/toy-chase-pixels.py',file,JSON.stringify(area),game],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));}
 function difficulty(label){let ns=c.layout();c.click(ns.find(n=>n.id==='game-settings-button'));ns=c.wait(a=>c.find(a,label));c.tap(label,ns);c.sleep(200);ns=c.layout();if(ns.some(n=>n.id==='game-settings-panel'))c.click(ns.find(n=>n.id==='game-settings-return'));return c.wait(a=>!a.some(n=>n.id==='game-settings-panel'));}

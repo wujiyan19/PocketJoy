@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { fixture } = require('./test-performance.cjs');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'entry/src/main/resources/rawfile/sounds');
-const sampleRate = 44100;
+const sampleRate = 22050;
 const families = {
   wood: 'tictactoe gomoku reversi fourline nim hanoi peg xiangqi chess ludo dots klotski',
   tile: '2048 tetris minesweeper slidepuzzle blockfit tilestack screwout parkingjam sokoban pipes picturepuzzle',
@@ -23,6 +23,7 @@ const hash = text => {
   for (const c of text) { value = Math.imul(value ^ c.charCodeAt(0), 16777619); }
   return value >>> 0;
 };
+const pitchFor = id => Math.round((0.9 + (hash(id) >>> 0) / 4294967296 * 0.2) * 1000) / 1000;
 const rng = seed => () => {
   seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
   return (seed >>> 0) / 4294967296 * 2 - 1;
@@ -99,23 +100,34 @@ function generate() {
     throw new Error('Every published game mode must have a sound profile.');
   }
   fs.mkdirSync(output, { recursive: true });
-  for (const id of profiles.keys()) {
-    if (!soundIds.includes(id)) {
-      for (const event of ['action', 'reward']) fs.rmSync(path.join(output, id + '_' + event + '.wav'), { force: true });
-    }
-  }
-  const games = soundIds.map(id => {
-    const family = profiles.get(id);
-    return { id, family, action: writeWav(path.join(output, id + '_action.wav'), synth(family, 'action', hash(id))),
-      reward: writeWav(path.join(output, id + '_reward.wav'), synth(family, 'reward', hash(id + ':reward'))) };
+  const keepFiles = new Set();
+  const familyEntries = Object.keys(families).map(family => {
+    const actionFile = `family_${family}_action.wav`;
+    const rewardFile = `family_${family}_reward.wav`;
+    keepFiles.add(actionFile); keepFiles.add(rewardFile);
+    return {
+      family,
+      action: writeWav(path.join(output, actionFile), synth(family, 'action', hash('family:' + family))),
+      reward: writeWav(path.join(output, rewardFile), synth(family, 'reward', hash('family:' + family + ':reward')))
+    };
   });
-  const shared = ['error', 'win', 'lose', 'draw'].map(event => ({ event, ...writeWav(path.join(output, 'common_' + event + '.wav'), cue(event)) }));
+  const shared = ['error', 'win', 'lose', 'draw'].map(event => {
+    const file = `common_${event}.wav`;
+    keepFiles.add(file);
+    return { event, ...writeWav(path.join(output, file), cue(event)) };
+  });
+  // Remove obsolete per-game WAVs so the package retains only the 22 shared family/cue assets.
+  for (const name of fs.readdirSync(output)) {
+    if (!keepFiles.has(name)) { fs.rmSync(path.join(output, name), { force: true }); }
+  }
+  const games = soundIds.map(id => ({ id, family: profiles.get(id), pitch: pitchFor(id) }));
   fs.mkdirSync(path.join(root, 'docs/audio'), { recursive: true });
-  const manifest = { format: 'PCM WAV', sampleRate, channels: 1, bitsPerSample: 16, source: 'Original deterministic synthesis in scripts/generate-game-sounds.cjs', games, shared };
+  const manifest = { format: 'PCM WAV', sampleRate, channels: 1, bitsPerSample: 16, source: 'Original deterministic synthesis in scripts/generate-game-sounds.cjs', families: familyEntries, shared, games };
   fs.writeFileSync(path.join(root, 'docs/audio/manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  const text = `# 游戏音效\n\n当前 ${ids.length} 个公开入口含 ${soundIds.length} 个玩法。每个玩法有自己的操作与得分音效，另有错误、胜利、结束、平局四个公共提示，共 ${games.length * 2 + shared.length} 个 WAV。旋律记忆另外使用四个音符。生成器按公开目录及其子模式打包，历史玩法的曲调和种子仍由同一生成源码保留。重新开放玩法后再次运行脚本即可恢复相同的音频。\n\n资源由本项目脚本原创合成，无外部音频下载和第三方素材许可要求。WAV 为 44.1 kHz / 16 bit / 单声道，带短淡入淡出并限制峰值；随 HAP 打包，离线可用。\n\n生成：\n\n\`\`\`powershell\n& 'C:/Program Files/Huawei/DevEco Studio/tools/node/node.exe' scripts/generate-game-sounds.cjs\n\`\`\`\n\n播放器使用 Media Kit SoundPool（四路并发），进入页面只加载该款游戏的两个文件和四个公共提示。普通反馈间隔至少 60 ms，结算提示优先。静音、暂停、设置遮挡、切后台与离开页面停止声音，异步返回的旧播放请求会被取消。撤销和恢复存档不会重复播放结算声音；旋律示范期间保留原音符，普通操作声避免遮盖示范。\n\n音效开关继续由 GameDataManager 持久化，无新增依赖或权限。资源对应关系、长度、大小和 SHA-256 见 [manifest.json](audio/manifest.json)。\n\n官方接口依据：[SoundPool](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/js-apis-inner-multimedia-soundpool) 和 [短音播放说明](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/using-soundpool-for-playback)，并核对 DevEco API 24 的 multimedia/soundPool.d.ts。\n\n| 游戏 ID | 操作音色 | 资源前缀 |\n| --- | --- | --- |\n`;
-  fs.writeFileSync(path.join(root, 'docs/game-sounds.md'), text + games.map(game => `| ${game.id} | ${labels[game.family]} | sounds/${game.id}_ |`).join('\n') + '\n');
-  console.log(`Generated ${games.length * 2 + shared.length} WAV resources for ${games.length} games (${games.reduce((sum, game) => sum + game.action.bytes + game.reward.bytes, shared.reduce((sum, item) => sum + item.bytes, 0))} bytes).`);
+  const totalBytes = familyEntries.reduce((sum, item) => sum + item.action.bytes + item.reward.bytes, shared.reduce((sum, item) => sum + item.bytes, 0));
+  const text = `# 游戏音效\n\n当前 ${ids.length} 个公开入口含 ${soundIds.length} 个玩法，共享 **9 类音色家族**（每类 action + reward 共 18 个 WAV）以及错误、胜利、结束、平局 4 个公共提示，总计 **${familyEntries.length * 2 + shared.length} 个 WAV（${totalBytes} bytes）**。旋律记忆另外使用 4 个音符。\n\n资源由本项目脚本原创合成，无外部音频下载。WAV 为 22.05 kHz / 16 bit / 单声道，带短淡入淡出并限制峰值；随 HAP 打包，离线可用。运行时在 API 26+ 上按玩法哈希音高偏移（\`0.90–1.10\`）与连击阶梯动态调整 \`PlayParameters.pitch\`，同族切换直接复用已加载的 \`SoundPool\`。\n\n生成：\n\n\`\`\`powershell\nnode scripts/generate-game-sounds.cjs\n\`\`\`\n\n| 音色家族 | 说明 | 操作音 | 得分音 |\n| --- | --- | --- | --- |\n`;
+  fs.writeFileSync(path.join(root, 'docs/game-sounds.md'), text + familyEntries.map(f => `| ${f.family} | ${labels[f.family]} | ${f.action.path} | ${f.reward.path} |`).join('\n') + '\n');
+  console.log(`Generated ${familyEntries.length * 2 + shared.length} WAV resources for ${games.length} modes (${totalBytes} bytes).`);
   return manifest;
 }
 module.exports = { generate, synth, cue };

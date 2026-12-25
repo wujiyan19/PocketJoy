@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    env:
+      LITTLEGAMES_REGRESSION_OUTPUT: .local-tools/regressions
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install TypeScript transpiler
+        run: npm install --no-save typescript@4.9.5
+
+      - name: Run desktop regression suites
+        run: node scripts/run-regressions.cjs
+
+      - name: Upload regression summary on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-logs
+          path: .local-tools/regressions/
+          if-no-files-found: ignore

@@ -9,7 +9,7 @@ const hdc = process.env.LITTLEGAMES_HDC || 'C:/Program Files/Huawei/DevEco Studi
 const bundle = 'com.littlegames.collection';
 const evidence = path.resolve('docs/device-acceptance/tablet-window-2026-10-02');
 const scratch = path.resolve('entry/build/tablet-acceptance');
-const python = process.env.LITTLEGAMES_PYTHON || 'C:/Users/29186/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe';
+const python = process.env.LITTLEGAMES_PYTHON || 'python';
 fs.mkdirSync(evidence,{recursive:true}); fs.mkdirSync(scratch,{recursive:true});
 const packageHash = () => crypto.createHash('sha256').update(fs.readFileSync('entry/build/default/outputs/default/entry-default-signed.hap')).digest('hex').toUpperCase();
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);

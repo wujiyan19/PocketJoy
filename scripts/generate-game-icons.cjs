@@ -62,13 +62,19 @@ function generate() {
       line('M76 75C64 95 22 86 25 65C28 46 57 53 57 66C57 78 38 76 39 63L50 39','#6CBFA4',16)+
       ellipse(57,32,24,19,'url(#mint)')+ellipse(67,39,17,10,'#C7EDD0')+circle(49,25,7,'#FFFAF0')+circle(65,25,7,'#FFFAF0')+
       circle(51,25,3,'#304A69')+circle(67,25,3,'#304A69')+line('M74 40L87 43L91 38','#EB857C',3)+line('M35 58Q24 67 31 76','#D8F6DB',3,.6);
-    scenes.tetris=[[12,60,'blue'],[37,60,'blue'],[62,60,'blue'],[37,35,'blue'],[62,10,'coral'],[62,35,'coral']].map(v=>tile(v[0],v[1],23,23,v[2],5)).join('');
+    scenes.tetris=tile(10,10,80,80,'paper',10)+
+      tile(18,64,19,19,'mint',4)+tile(40,64,19,19,'gold',4)+tile(62,64,19,19,'coral',4)+
+      tile(40,42,19,19,'blue',4)+tile(62,42,19,19,'mint',4)+
+      line('M28 20V38M21 31L28 38L35 31',p.blue,4);
     scenes['2048']=tile(8,8,84,82,'paper',11)+[[2,14,14,'gold'],[4,52,14,'coral'],[8,14,52,'blue'],[16,52,52,'mint']].map(v=>
       tile(v[1],v[2],34,33,v[3],6)+(v[0]===16?digit(1,v[1]+9,v[2]+9,.9,'#FFFFFF')+digit(6,v[1]+19,v[2]+9,.9,'#FFFFFF'):digit(v[0],v[1]+13,v[2]+8,1.1,'#FFFFFF'))).join('');
-    scenes.whackmole=ellipse(50,79,42,13,p.edge)+ellipse(50,77,36,10,'#20364F')+ellipse(50,58,27,25,'url(#wood)')+
-      circle(29,36,9,'url(#wood)')+circle(71,36,9,'url(#wood)')+ellipse(50,46,26,22,'url(#wood)')+
-      ellipse(50,59,16,9,'#FFE7AD')+circle(40,43,4,'#304A69')+circle(60,43,4,'#304A69')+ellipse(50,52,6,4,'#304A69')+
-      ellipse(29,75,10,5,'url(#wood)')+ellipse(71,75,10,5,'url(#wood)');
+    scenes.whackmole=ellipse(50,79,41,12,p.edge)+ellipse(50,77,35,9,'#20364F')+
+      line('M50 28V16','#4D8A6B',4)+
+      ellipse(40,15,9,5,'#8CCB66',1)+ellipse(60,16,9,5,'#FFE082',1)+
+      shape('M24 76V53C24 36 35 27 50 27C65 27 76 36 76 53V76Q63 81 50 81Q37 81 24 76Z','url(#mint)','#3D7F6B',2.2)+
+      circle(39,49,6,'#FFFFFF')+circle(61,49,6,'#FFFFFF')+circle(40,49,3,'#234154')+circle(62,49,3,'#234154')+
+      ellipse(31,58,5,3,'#FF9E94',.85)+ellipse(69,58,5,3,'#FF9E94',.85)+
+      line('M44 59Q50 65 56 59','#234154',2.4)+ellipse(29,74,7,4,'url(#mint)');
     scenes.minesweeper=Array.from({length:8},(_,i)=>group(line('M50 10V25','#6386A8',7),0,0,1,i*45)).join('')+
       disc(50,50,29,'ink')+small('flag',56,54,.42);
     scenes.jumpjump=tile(12,75,34,13,'wood',6)+tile(64,64,28,13,'wood',6)+line('M29 57Q45 4 74 45',p.blue,2,.5)+
