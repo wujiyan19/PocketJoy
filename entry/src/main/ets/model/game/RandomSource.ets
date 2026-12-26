@@ -23,6 +23,10 @@ export class SeededRandom implements RandomSource {
     this.legacy = legacy;
   }
 
+  getState(): number {
+    return this.seed;
+  }
+
   next(): number {
     // imul 保留乘积低位；浮点旧算法仅用于重建已保存的 v1 玩具关卡。
     this.seed = this.legacy ? (this.seed * 1103515245 + 12345) % 2147483648 :

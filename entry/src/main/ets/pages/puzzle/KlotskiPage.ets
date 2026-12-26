@@ -1,6 +1,7 @@
 import { PageDestination } from '../../components/PageDestination';
 import { resolveString } from '../../common/I18nUtils';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
+import { LocalGameSave } from '../../common/LocalGameSave';
 /**
  * 华容道 —— View 层（纯展示与组装）
  *
@@ -204,7 +205,7 @@ export struct KlotskiPage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('klotski', false, this.viewModel.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })

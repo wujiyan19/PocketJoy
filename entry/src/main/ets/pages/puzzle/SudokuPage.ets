@@ -3,6 +3,7 @@ import { resolveString } from '../../common/I18nUtils';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
+import { LocalGameSave } from '../../common/LocalGameSave';
 /**
  * 数独 —— View 层（展示与组装，含双指缩放）
  *
@@ -170,12 +171,13 @@ export struct SudokuPage {
           showPause: false,
           subtitle: $r('app.string.game_sudoku_subtitle'),
           difficulty: this.viewModel.difficulty,
+          dailyChallengeLocked: this.viewModel.dailyChallengeDate.length > 0,
           onDifficultyChange: (d: GameDifficulty) => { this.viewModel.changeDifficulty(d); },
           onBack: () => { this.requestExit(); },
           onPauseToggle: () => {},
           onRestart: () => { this.viewModel.restartGame(); },
           onNewGame: () => { this.viewModel.newGameAsync(); },
-          enableNewGame: true
+          enableNewGame: this.viewModel.dailyChallengeDate.length === 0
         })
   }
 
@@ -398,14 +400,17 @@ export struct SudokuPage {
           symbolColor: SemanticColors.success,
           title: $r('app.string.result_sudoku_complete'),
           primaryText: $r('app.string.result_new_game'),
-          onPrimary: () => { this.viewModel.newGameAsync(); }, showSecondary: true,
+          onPrimary: () => {
+            if (this.viewModel.dailyChallengeDate.length > 0) { this.viewModel.restartGame(); }
+            else { this.viewModel.newGameAsync(); }
+          }, showSecondary: true,
           secondaryText: $r('app.string.action_back'), onSecondary: () => { this.pathStack.pop(); }
         })
       }
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('sudoku', this.viewModel.dailyChallengeDate.length > 0, this.viewModel.willSaveOnExit()),
           onConfirm: () => {
             this.pathStack.pop();
           },

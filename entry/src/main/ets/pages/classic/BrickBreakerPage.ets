@@ -1,5 +1,6 @@
 import { PageDestination } from '../../components/PageDestination';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
+import { LocalGameSave } from '../../common/LocalGameSave';
 /**
  * 打砖块 —— View 层（纯展示与组装）
  *
@@ -305,7 +306,7 @@ export struct BrickBreakerPage {
       // 退出确认弹窗
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('brickbreaker', false, this.viewModel.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })

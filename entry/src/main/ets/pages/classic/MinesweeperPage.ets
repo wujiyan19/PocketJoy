@@ -16,6 +16,7 @@ import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
+import { LocalGameSave } from '../../common/LocalGameSave';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { range } from '../../common/Range';
@@ -177,6 +178,7 @@ export struct MinesweeperPage {
           showPause: false,
           subtitle: $r('app.string.game_minesweeper_subtitle'),
           difficulty: this.viewModel.difficulty,
+          dailyChallengeLocked: this.viewModel.dailyChallengeDate.length > 0,
           onDifficultyChange: (d: GameDifficulty) => { this.viewModel.changeDifficulty(d); },
           onBack: () => { this.requestExit(); },
           onPauseToggle: () => {},
@@ -331,7 +333,7 @@ export struct MinesweeperPage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('minesweeper', this.viewModel.dailyChallengeDate.length > 0, this.viewModel.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })

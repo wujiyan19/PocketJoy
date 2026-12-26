@@ -47,6 +47,7 @@ import { BlackholeLevels } from '../../model/game/ToyLevelRules';
 import { SOKOBAN_LEVELS } from '../../model/game/SokobanLevels';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
+import { LocalGameSave } from '../../common/LocalGameSave';
 
 @ComponentV2
 export struct ExpansionPage {
@@ -136,6 +137,7 @@ export struct ExpansionPage {
           showScore: this.vm.sokobanLevel === 0, scoreValue: this.vm.state.score, subtitle: $r('app.string.sokoban_level_number', this.vm.sokobanLevel),
           highScoreValue: this.vm.modeHighScore, showPause: this.vm.realtime() || this.vm.hasComputerOpponent(), isPaused: this.vm.paused,
           showDifficulty: this.vm.sokobanLevel === 0 && hasDifficultyRules(this.vm.modeId),
+          dailyChallengeLocked: this.vm.dailyChallengeDate.length > 0,
           difficulty: this.vm.difficulty, onDifficultyChange: (d: GameDifficulty) => {
             if (this.gameId === 'screwout' && d === GameDifficulty.HARD && this.vm.sokobanLevel === 0) {
               this.vm.difficulty = d;
@@ -347,7 +349,7 @@ export struct ExpansionPage {
       }
       if (this.vm.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription(this.gameId, this.vm.dailyChallengeDate.length > 0, this.vm.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.vm.dismissExitConfirm(); }
         })

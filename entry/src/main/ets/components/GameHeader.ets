@@ -30,6 +30,7 @@ export struct GameHeader {
   // 无暂停玩法的游戏（如数独/拼图）在设置内隐藏暂停项。
   @Param showPause: boolean = true;
   @Param showDifficulty: boolean = true;
+  @Param dailyChallengeLocked: boolean = false;
   // 设置内同时提供「重新开始当前题目」和「新游戏」。
   @Param enableNewGame: boolean = false;
   @Param hasProgress: () => boolean = (): boolean => true;
@@ -113,6 +114,7 @@ export struct GameHeader {
     GameSettingsPanel({
       gameId: this.gameId, gameTitle: this.gameTitle, rulesModeId: this.rulesModeId,
       difficulty: this.difficulty, showDifficulty: this.showDifficulty,
+      dailyChallengeLocked: this.dailyChallengeLocked,
       showPause: this.showPause, isPaused: this.pausedBeforeSettings,
       enableNewGame: this.enableNewGame,
       hasProgress: this.protectProgress,

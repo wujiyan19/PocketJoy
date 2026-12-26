@@ -3,6 +3,7 @@ import { resolveString } from '../../common/I18nUtils';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
+import { LocalGameSave } from '../../common/LocalGameSave';
 /**
  * 2048 —— View 层（展示与动画）
  *
@@ -290,6 +291,7 @@ export struct Game2048Page {
           showScore: false,
           difficulty: this.viewModel.difficulty,
           showPause: false,
+          dailyChallengeLocked: this.viewModel.dailyChallengeDate.length > 0,
           onDifficultyChange: (d: GameDifficulty) => {
             this.viewModel.changeDifficulty(d);
             this.rebuildTiles(true);
@@ -457,7 +459,7 @@ export struct Game2048Page {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('2048', this.viewModel.dailyChallengeDate.length > 0, this.viewModel.willSaveOnExit()),
           onConfirm: () => {
             this.pathStack.pop();
           },

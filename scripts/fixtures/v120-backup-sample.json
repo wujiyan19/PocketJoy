@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "app": "LittleGames",
+  "exportedAt": 1798247485782,
+  "highScores": {
+    "2048": 4
+  },
+  "playTimesMs": {
+    "2048": 20996,
+    "bubbleshooter": 17765
+  },
+  "gameStarts": {
+    "2048": 3,
+    "bubbleshooter": 1,
+    "nonogram": 1,
+    "minesweeper": 1
+  },
+  "modeRecords": {
+    "2048:normal:score": 4
+  },
+  "playedGames": [
+    "2048",
+    "bubbleshooter",
+    "nonogram",
+    "minesweeper"
+  ],
+  "recentGames": [
+    "2048",
+    "minesweeper",
+    "nonogram",
+    "bubbleshooter"
+  ],
+  "lastPlayedAt": {
+    "2048": 1798247446403,
+    "bubbleshooter": 1798247400491,
+    "nonogram": 1798247418501,
+    "minesweeper": 1798247420403
+  },
+  "favorites": [],
+  "playDates": [
+    "2026-12-26"
+  ],
+  "dailyChallenges": {},
+  "settings": {
+    "hapticsEnabled": true,
+    "soundEnabled": true,
+    "soundVolume": 100,
+    "themeMode": "system",
+    "defaultDifficulty": "normal",
+    "rememberDifficulty": false,
+    "confirmExitEnabled": true
+  },
+  "savedGames": {
+    "2048": "{\"version\":1,\"board\":[[0,0,4,2],[0,0,0,2],[0,2,0,0],[0,0,0,0]],\"score\":4,\"highScore\":4,\"status\":\"playing\",\"difficulty\":\"normal\"}",
+    "bubbleshooter": "{\"version\":1,\"state\":{\"id\":\"bubbleshooter\",\"level\":1,\"cols\":8,\"rows\":15,\"board\":[1,1,1,1,1,2,1,2,1,2,1,1,2,3,1,2,3,3,3,1,3,4,1,4,1,2,3,4,3,2,1,3,4,4,3,4,1,3,3,3,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"tray\":[],\"target\":[],\"pieces\":[],\"piles\":[],\"data\":[],\"score\":0,\"moves\":1,\"outcome\":0,\"selected\":-1,\"cursor\":0,\"errors\":0,\"goal\":80,\"next\":4,\"phase\":0,\"serial\":2,\"time\":0.7040000000000005,\"cooldown\":0,\"variant\":0},\"recorded\":false,\"paused\":false}"
+  }
+}

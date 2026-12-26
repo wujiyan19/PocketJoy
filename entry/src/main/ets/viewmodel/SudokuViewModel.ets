@@ -12,7 +12,14 @@ import { GameSoundEvent, gameSound } from '../common/GameSound';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { PuzzleResult, SudokuRules } from '../model/game/SudokuModel';
 import { RandomSource, RealRandom, SeededRandom } from '../model/game/RandomSource';
-import { DailyChallengeSpec } from '../common/DailyChallenge';
+import {
+  canSafelyContinueDaily,
+  DAILY_CONTINUATION_UNSUPPORTED,
+  DailyChallengeContinuation,
+  DailyChallengeSpec,
+  parseDailyContinuation,
+  serializeDailyContinuation
+} from '../common/DailyChallenge';
 import { taskpool } from '@kit.ArkTS';
 import { generateSudokuPuzzle } from '../model/game/SudokuTask';
 
@@ -40,6 +47,7 @@ interface SudokuContinuationState {
   difficulty: GameDifficulty;
   notes?: number[];
   noteMode?: boolean;
+  dailyChallenge?: DailyChallengeContinuation;
 }
 
 @ObservedV2
@@ -63,6 +71,7 @@ export class SudokuViewModel implements GameLifecycleObserver {
   @Trace dailyTargetScore: number = 0;
   @Trace dailyChallengeCompleted: boolean = false;
   private savedGameRevision: number = GameDataManager.getSavedGameRevision();
+  private dailyChallengeSpec: DailyChallengeSpec | null = null;
   private generation: number = 0;
   private generationTask: taskpool.Task | null = null;
   private undoStack: SudokuSnapshot[] = [];
@@ -84,7 +93,13 @@ export class SudokuViewModel implements GameLifecycleObserver {
   }
 
   newGame(): void {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (spec !== null) {
+      this.startDailyChallenge(spec);
+      return;
+    }
     gameSound.stop(GAME_ID);
+    this.dailyChallengeSpec = null;
     this.dailyChallengeDate = '';
     this.dailyTargetScore = 0;
     this.dailyChallengeCompleted = false;
@@ -99,6 +114,7 @@ export class SudokuViewModel implements GameLifecycleObserver {
 
   startDailyChallenge(spec: DailyChallengeSpec): void {
     gameSound.stop(GAME_ID);
+    this.dailyChallengeSpec = spec;
     this.dailyChallengeDate = spec.dateKey;
     this.dailyTargetScore = spec.targetScore;
     this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
@@ -113,6 +129,7 @@ export class SudokuViewModel implements GameLifecycleObserver {
   }
 
   async startDailyChallengeAsync(spec: DailyChallengeSpec): Promise<void> {
+    this.dailyChallengeSpec = spec;
     this.dailyChallengeDate = spec.dateKey;
     this.dailyTargetScore = spec.targetScore;
     this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
@@ -146,6 +163,11 @@ export class SudokuViewModel implements GameLifecycleObserver {
 
   /** UI 入口：后台线程出题，令快速切难度、重开和退出后的旧结果失效。 */
   async newGameAsync(): Promise<void> {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (spec !== null) {
+      return this.startDailyChallengeAsync(spec);
+    }
+    this.dailyChallengeSpec = null;
     this.dailyChallengeDate = '';
     this.dailyTargetScore = 0;
     this.dailyChallengeCompleted = false;
@@ -190,6 +212,19 @@ export class SudokuViewModel implements GameLifecycleObserver {
   restartGame(): void {
     gameSound.stop(GAME_ID);
     this.savedGameRevision = GameDataManager.getSavedGameRevision();
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (spec !== null) {
+      if (this.puzzle.length === 81 && this.puzzleDifficulty === spec.difficulty) {
+        this.cancelGeneration();
+        this.isGenerating = false;
+        this.generationFailed = false;
+        this.difficulty = spec.difficulty;
+        this.startGame(this.puzzle);
+        return;
+      }
+      this.startDailyChallengeAsync(spec);
+      return;
+    }
     if (this.puzzle.length !== 81 || this.puzzleDifficulty !== this.difficulty) {
       this.newGameAsync(); return;
     }
@@ -223,7 +258,7 @@ export class SudokuViewModel implements GameLifecycleObserver {
   }
 
   changeDifficulty(d: GameDifficulty): void {
-    if (this.resumePending) { return; }
+    if (this.resumePending || this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     GameDataManager.rememberGameDifficulty(GAME_ID, d);
     if (this.difficulty === d) { return; }
     this.difficulty = d;
@@ -401,9 +436,12 @@ export class SudokuViewModel implements GameLifecycleObserver {
     if (this.difficulty === GameDifficulty.NORMAL) { score = 200; }
     else if (this.difficulty === GameDifficulty.HARD) { score = 300; }
     GameDataManager.updateHighScore(GAME_ID, score);
-    if (this.dailyChallengeDate.length > 0 && !this.dailyChallengeCompleted) {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (spec !== null && this.dailyChallengeDate === spec.dateKey &&
+      this.difficulty === spec.difficulty && this.puzzleDifficulty === spec.difficulty &&
+      !this.dailyChallengeCompleted) {
       this.dailyChallengeCompleted = true;
-      GameDataManager.recordDailyChallengeCompleted(this.dailyChallengeDate, score);
+      GameDataManager.recordDailyChallengeCompleted(spec.dateKey, score);
       GameDataManager.flushNow();
     }
   }
@@ -460,7 +498,7 @@ export class SudokuViewModel implements GameLifecycleObserver {
       const state: SudokuContinuationState = JSON.parse(payload) as SudokuContinuationState;
       if (state === null || state.status !== GameStatus.PLAYING || !V.numbers(state.puzzle, 81, 0, 9) ||
           state.puzzle.filter((value: number) => value > 0).length < 17 ||
-          !V.numbers(state.board, 81, 0, 9) || this.rules.isComplete(state.board) || !this.importContinuation(payload)) {
+          !V.numbers(state.board, 81, 0, 9) || this.rules.isComplete(state.board) || !this.importContinuation(payload, false)) {
         throw new Error('Invalid saved game');
       }
       this.resumePending = true;
@@ -478,11 +516,18 @@ export class SudokuViewModel implements GameLifecycleObserver {
   }
 
   saveCurrentGame(): void {
-    if (this.dailyChallengeDate.length > 0) { return; }
+    if (this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     if (this.resumePending || this.savedGameRevision !== GameDataManager.getSavedGameRevision()) { return; }
     if (this.status === GameStatus.OVER) { GameDataManager.setSavedGame(GAME_ID, ''); return; }
     if (this.isGenerating || this.generationFailed || this.board.length !== 81 || this.puzzleDifficulty !== this.difficulty) { return; }
     GameDataManager.setSavedGame(GAME_ID, this.exportContinuation());
+  }
+
+  willSaveOnExit(): boolean {
+    return this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0 &&
+      !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status === GameStatus.PLAYING && !this.isGenerating && !this.generationFailed &&
+      this.board.length === 81 && this.puzzleDifficulty === this.difficulty;
   }
 
   hasProgress(): boolean {
@@ -495,6 +540,14 @@ export class SudokuViewModel implements GameLifecycleObserver {
   /** Capture only game data; exporting never pauses or mutates the source game. */
   exportContinuation(): string {
     if (this.isGenerating || this.generationFailed) { throw new Error('Puzzle not ready'); }
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    const isDaily: boolean = spec !== null || this.dailyChallengeDate.length > 0;
+    if (isDaily) {
+      if (spec === null || !canSafelyContinueDaily(GAME_ID, spec) ||
+        this.difficulty !== spec.difficulty || this.puzzleDifficulty !== spec.difficulty) {
+        throw new Error(DAILY_CONTINUATION_UNSUPPORTED);
+      }
+    }
     const hasNotes: boolean = this.notes.length === 81 && this.notes.some((mask: number) => mask > 0);
     const state: SudokuContinuationState = {
       version: 1,
@@ -507,13 +560,14 @@ export class SudokuViewModel implements GameLifecycleObserver {
       status: this.status,
       difficulty: this.difficulty,
       notes: hasNotes ? this.notes : undefined,
-      noteMode: this.noteMode ? true : undefined
+      noteMode: this.noteMode ? true : undefined,
+      dailyChallenge: isDaily ? serializeDailyContinuation(spec) : undefined
     };
     return JSON.stringify(state);
   }
 
   /** Validate completely before replacing a running game. Rebuild observed class instances. */
-  importContinuation(payload: string): boolean {
+  importContinuation(payload: string, allowDaily: boolean = true): boolean {
     try {
       if (payload.length > 65536) { return false; }
       const s: SudokuContinuationState = JSON.parse(payload) as SudokuContinuationState;
@@ -522,6 +576,12 @@ export class SudokuViewModel implements GameLifecycleObserver {
           !V.integer(s.selectedCol, -1) ||
           (s.status !== GameStatus.PLAYING && s.status !== GameStatus.PAUSED && s.status !== GameStatus.OVER && s.status !== GameStatus.IDLE) ||
           (s.difficulty !== GameDifficulty.EASY && s.difficulty !== GameDifficulty.NORMAL && s.difficulty !== GameDifficulty.HARD)) { return false; }
+      let dailySpec: DailyChallengeSpec | null = null;
+      if (s.dailyChallenge !== undefined) {
+        if (!allowDaily) { return false; }
+        dailySpec = parseDailyContinuation(GAME_ID, s.dailyChallenge, s.difficulty);
+        if (dailySpec === null) { return false; }
+      }
       if (!V.numbers(s.board, 81, 0, 9) || !V.numbers(s.puzzle, 81, 0, 9) || !V.booleans(s.fixed, 81) ||
           !V.integer(s.selectedRow, -1, 8) || !V.integer(s.selectedCol, -1, 8)) { return false; }
       if (s.notes !== undefined && !V.numbers(s.notes, 81, 0, 511)) { return false; }
@@ -545,6 +605,17 @@ export class SudokuViewModel implements GameLifecycleObserver {
       this.status = s.status;
       this.difficulty = s.difficulty;
       this.puzzleDifficulty = s.difficulty;
+      if (dailySpec !== null) {
+        this.dailyChallengeSpec = dailySpec;
+        this.dailyChallengeDate = dailySpec.dateKey;
+        this.dailyTargetScore = dailySpec.targetScore;
+        this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(dailySpec.dateKey);
+      } else {
+        this.dailyChallengeSpec = null;
+        this.dailyChallengeDate = '';
+        this.dailyTargetScore = 0;
+        this.dailyChallengeCompleted = false;
+      }
       this.confirmExit = false;
       this.resumePending = false;
       this.savedGameRevision = GameDataManager.getSavedGameRevision();

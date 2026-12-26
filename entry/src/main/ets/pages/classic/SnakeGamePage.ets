@@ -1,5 +1,6 @@
 import { PageDestination } from '../../components/PageDestination';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
+import { LocalGameSave } from '../../common/LocalGameSave';
 /**
  * 贪吃蛇 —— View 层（纯展示与组装）
  *
@@ -194,7 +195,7 @@ export struct SnakeGamePage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('snake', false, this.viewModel.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })

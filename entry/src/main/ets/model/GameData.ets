@@ -1,6 +1,7 @@
 import { GameCategory, GameInfo } from '../common/GameConstants';
 import { classicGames } from './ClassicCatalog';
-import { GamePreferences } from './GamePreferences';
+import { GamePreferences, PrefEntry } from './GamePreferences';
+import { GameSnapshotValidator } from './GameSnapshotValidator';
 import { collectionGames } from './CollectionCatalog';
 import { expansionGames } from './ExpansionCatalog';
 import { Context } from '@kit.AbilityKit';
@@ -29,11 +30,66 @@ const KEY_PLAY_DATES = 'playDatesV1';
 const KEY_DAILY_CHALLENGES = 'dailyChallengesV1';
 const MAX_PLAY_DATES = 60;
 const MAX_DAILY_CHALLENGES = 365;
-const MAX_BACKUP_JSON_LENGTH: number = 524288;
+export const MAX_BACKUP_JSON_LENGTH: number = 524288;
 const MAX_SAVED_GAME_LENGTH: number = 8192;
 const MAX_GENERAL_SAVED_GAME_LENGTH: number = 20000;
 /** JavaScript Date 支持的最大 Unix 毫秒时间，避免历史日期格式化失败。 */
 const MAX_DATE_TIMESTAMP_MS = 8640000000000000;
+const BACKUP_CHESS_IDS: string[] = ['chess', 'xiangqi'];
+
+export function utf8ByteLength(text: string): number {
+  let bytes: number = 0;
+  for (let i: number = 0; i < text.length; i++) {
+    const code: number = text.charCodeAt(i);
+    if (code <= 0x7f) {
+      bytes += 1;
+    } else if (code <= 0x7ff) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 1 < text.length) {
+        const next: number = text.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          bytes += 4;
+          i++;
+          continue;
+        }
+      }
+      bytes += 3;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
+
+function isPlainRecord(value: Object | null | undefined): boolean {
+  return value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isValidPlayDateKey(key: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) { return false; }
+  const parts: string[] = key.split('-');
+  const y: number = Number(parts[0]);
+  const m: number = Number(parts[1]);
+  const d: number = Number(parts[2]);
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) { return false; }
+  if (y < 1970 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) { return false; }
+  const check: Date = new Date(y, m - 1, d);
+  return check.getFullYear() === y && check.getMonth() === m - 1 && check.getDate() === d;
+}
+
+function isValidDailyFeaturedBatch(value: string): boolean {
+  if (!/^\d+:\d+$/.test(value)) { return false; }
+  const parts: string[] = value.split(':');
+  if (parts.length !== 2) { return false; }
+  const day: number = Number(parts[0]);
+  const batch: number = Number(parts[1]);
+  if (!Number.isSafeInteger(day) || day < 0 || day > 100000 ||
+    !Number.isSafeInteger(batch) || batch < 0 || batch > 1000000) {
+    return false;
+  }
+  return day.toString() + ':' + batch.toString() === value;
+}
 
 export class BackupImportResult {
   ok: boolean;
@@ -698,7 +754,8 @@ export class GameDataManager {
   }
 
   static importBackupJson(raw: string): BackupImportResult {
-    if (raw.length === 0 || raw.length > MAX_BACKUP_JSON_LENGTH) {
+    if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_BACKUP_JSON_LENGTH ||
+      utf8ByteLength(raw) > MAX_BACKUP_JSON_LENGTH) {
       return new BackupImportResult(false, 'too_large', 0, 0, 0);
     }
     let parsed: BackupPayload;
@@ -707,10 +764,33 @@ export class GameDataManager {
     } catch (e) {
       return new BackupImportResult(false, 'invalid_json', 0, 0, 0);
     }
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) ||
-      parsed.version !== 1 || parsed.app !== 'LittleGames') {
+    if (!isPlainRecord(parsed) || parsed.version !== 1 || parsed.app !== 'LittleGames') {
       return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
     }
+    if (typeof parsed.exportedAt !== 'number' || !Number.isSafeInteger(parsed.exportedAt) ||
+      parsed.exportedAt < 0 || parsed.exportedAt > MAX_DATE_TIMESTAMP_MS) {
+      return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+    }
+    if (!isPlainRecord(parsed.highScores) || !isPlainRecord(parsed.playTimesMs) ||
+      !isPlainRecord(parsed.gameStarts) || !isPlainRecord(parsed.modeRecords) ||
+      !Array.isArray(parsed.playedGames) || !Array.isArray(parsed.recentGames) ||
+      !isPlainRecord(parsed.lastPlayedAt) || !Array.isArray(parsed.favorites) ||
+      !Array.isArray(parsed.playDates) || !isPlainRecord(parsed.dailyChallenges) ||
+      !isPlainRecord(parsed.settings)) {
+      return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+    }
+
+    const highScoresMap: Record<string, number> = parsed.highScores as Record<string, number>;
+    const playTimesMap: Record<string, number> = parsed.playTimesMs as Record<string, number>;
+    const gameStartsMap: Record<string, number> = parsed.gameStarts as Record<string, number>;
+    const modeRecordsMap: Record<string, number> = parsed.modeRecords as Record<string, number>;
+    const playedGamesArr: string[] = parsed.playedGames as string[];
+    const recentGamesArr: string[] = parsed.recentGames as string[];
+    const lastPlayedMap: Record<string, number> = parsed.lastPlayedAt as Record<string, number>;
+    const favoritesArr: string[] = parsed.favorites as string[];
+    const playDatesArr: string[] = parsed.playDates as string[];
+    const dailyMap: Record<string, number> = parsed.dailyChallenges as Record<string, number>;
+    const settingsMap: Record<string, boolean | string | number> = parsed.settings as Record<string, boolean | string | number>;
 
     const stagedScores: Record<string, number> = {};
     const stagedArchivedScores: Record<string, number> = {};
@@ -723,174 +803,256 @@ export class GameDataManager {
     const stagedLastPlayed: Record<string, number> = {};
     const stagedFavorites: string[] = [];
     const stagedPlayDates: string[] = [];
-    let stagedDaily: Record<string, number> = {};
-    const stagedSettings: Record<string, boolean | string | number> = {
-      'hapticsEnabled': true, 'soundEnabled': true, 'soundVolume': GameSound.DEFAULT_VOLUME, 'themeMode': 'system', 'defaultDifficulty': 'normal',
-      'rememberDifficulty': false, 'confirmExitEnabled': true
-    };
+    const stagedDailyRaw: Record<string, number> = {};
+    const stagedSettings: Record<string, boolean | string | number> = {};
     let stagedSaved2048: string = '';
     let stagedSavedSudoku: string = '';
     const stagedSavedGames: Record<string, string> = {};
     const touchedGames: Set<string> = new Set<string>();
 
-    if (parsed.highScores !== undefined) {
-      if (parsed.highScores === null || typeof parsed.highScores !== 'object' || Array.isArray(parsed.highScores)) {
+    const scoreKeys: string[] = Object.keys(highScoresMap);
+    for (let i: number = 0; i < scoreKeys.length; i++) {
+      const id: string = scoreKeys[i];
+      const v: number | undefined = highScoresMap[id];
+      if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      const keys: string[] = Object.keys(parsed.highScores);
-      for (let i: number = 0; i < keys.length; i++) {
-        const id: string = keys[i];
-        const v: number | undefined = parsed.highScores[id];
-        if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !GameDataManager.validHighScore(v)) { continue; }
-        if (GameDataManager.findCatalogGame(id) !== undefined) { stagedScores[id] = Math.floor(v); }
-        else { stagedArchivedScores[id] = Math.floor(v); }
-        if (v > 0) { touchedGames.add(id); }
-      }
+      if (GameDataManager.findCatalogGame(id) !== undefined) { stagedScores[id] = v; }
+      else { stagedArchivedScores[id] = v; }
+      if (v > 0) { touchedGames.add(id); }
     }
-    if (parsed.playTimesMs !== undefined) {
-      if (parsed.playTimesMs === null || typeof parsed.playTimesMs !== 'object' || Array.isArray(parsed.playTimesMs)) {
+
+    const timeKeys: string[] = Object.keys(playTimesMap);
+    for (let i: number = 0; i < timeKeys.length; i++) {
+      const id: string = timeKeys[i];
+      const v: number | undefined = playTimesMap[id];
+      if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      const keys: string[] = Object.keys(parsed.playTimesMs);
-      for (let i: number = 0; i < keys.length; i++) {
-        const id: string = keys[i];
-        const v: number | undefined = parsed.playTimesMs[id];
-        if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > Number.MAX_SAFE_INTEGER) { continue; }
-        const floored: number = Math.floor(v);
-        if (GameDataManager.findCatalogGame(id) !== undefined) { stagedTimes[id] = floored; }
-        else { stagedArchivedTimes[id] = floored; }
-        if (floored > 0) { touchedGames.add(id); }
-      }
+      if (GameDataManager.findCatalogGame(id) !== undefined) { stagedTimes[id] = v; }
+      else { stagedArchivedTimes[id] = v; }
+      if (v > 0) { touchedGames.add(id); }
     }
-    if (parsed.gameStarts !== undefined) {
-      if (parsed.gameStarts === null || typeof parsed.gameStarts !== 'object' || Array.isArray(parsed.gameStarts)) {
+
+    const startKeys: string[] = Object.keys(gameStartsMap);
+    for (let i: number = 0; i < startKeys.length; i++) {
+      const id: string = startKeys[i];
+      const v: number | undefined = gameStartsMap[id];
+      if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      const keys: string[] = Object.keys(parsed.gameStarts);
-      for (let i: number = 0; i < keys.length; i++) {
-        const id: string = keys[i];
-        const v: number | undefined = parsed.gameStarts[id];
-        if (GameDataManager.isKnownGameId(id) && typeof v === 'number' && Number.isSafeInteger(v) && v >= 1) {
-          stagedStarts[id] = v;
-        }
-      }
+      if (v >= 1) { stagedStarts[id] = v; }
     }
-    if (parsed.modeRecords !== undefined) {
-      if (parsed.modeRecords === null || typeof parsed.modeRecords !== 'object' || Array.isArray(parsed.modeRecords)) {
+
+    const modeKeys: string[] = Object.keys(modeRecordsMap);
+    for (let i: number = 0; i < modeKeys.length; i++) {
+      const key: string = modeKeys[i];
+      const v: number | undefined = modeRecordsMap[key];
+      if (key.length === 0 || key.length > 80 || typeof v !== 'number' || !Number.isSafeInteger(v) ||
+        v < 0 || v > 1000000000) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      const keys: string[] = Object.keys(parsed.modeRecords);
-      for (let i: number = 0; i < keys.length; i++) {
-        const key: string = keys[i];
-        const v: number | undefined = parsed.modeRecords[key];
-        if (key.length > 0 && key.length <= 80 && typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 1000000000) {
-          stagedModes[key] = v;
-        }
-      }
+      stagedModes[key] = v;
     }
-    if (parsed.playedGames !== undefined) {
-      if (!Array.isArray(parsed.playedGames)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
-      for (let i: number = 0; i < parsed.playedGames.length; i++) {
-        const id: string = parsed.playedGames[i];
-        if (typeof id === 'string' && GameDataManager.isKnownGameId(id) && !stagedPlayed.includes(id)) {
-          stagedPlayed.push(id);
-        }
-      }
-    }
-    if (parsed.recentGames !== undefined) {
-      if (!Array.isArray(parsed.recentGames)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
-      for (let i: number = 0; i < parsed.recentGames.length; i++) {
-        const id: string = parsed.recentGames[i];
-        if (typeof id === 'string' && GameDataManager.isKnownGameId(id) && !stagedRecent.includes(id)) {
-          stagedRecent.push(id);
-          if (!stagedPlayed.includes(id)) { stagedPlayed.push(id); }
-        }
-      }
-    }
-    if (parsed.lastPlayedAt !== undefined) {
-      if (parsed.lastPlayedAt === null || typeof parsed.lastPlayedAt !== 'object' || Array.isArray(parsed.lastPlayedAt)) {
+
+    for (let i: number = 0; i < playedGamesArr.length; i++) {
+      const id: string = playedGamesArr[i];
+      if (typeof id !== 'string' || !GameDataManager.isKnownGameId(id)) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      const keys: string[] = Object.keys(parsed.lastPlayedAt);
-      for (let i: number = 0; i < keys.length; i++) {
-        const id: string = keys[i];
-        const v: number | undefined = parsed.lastPlayedAt[id];
-        if (GameDataManager.isKnownGameId(id) && typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= MAX_DATE_TIMESTAMP_MS) {
-          stagedLastPlayed[id] = Math.floor(v);
-        }
-      }
+      if (!stagedPlayed.includes(id)) { stagedPlayed.push(id); }
     }
-    if (parsed.favorites !== undefined) {
-      if (!Array.isArray(parsed.favorites)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
-      for (let i: number = 0; i < parsed.favorites.length; i++) {
-        const id: string = parsed.favorites[i];
-        if (typeof id === 'string' && isGameAvailable(id) &&
-          GameDataManager.games.some((g: GameInfo): boolean => g.id === id) &&
-          !stagedFavorites.includes(id)) {
-          stagedFavorites.push(id);
-        }
-      }
-    }
-    if (parsed.playDates !== undefined) {
-      if (!Array.isArray(parsed.playDates)) { return new BackupImportResult(false, 'invalid_schema', 0, 0, 0); }
-      for (let i: number = 0; i < parsed.playDates.length; i++) {
-        const key: string = parsed.playDates[i];
-        if (typeof key === 'string' && isValidDailyDateKey(key) && !stagedPlayDates.includes(key)) {
-          stagedPlayDates.push(key);
-        }
-      }
-      stagedPlayDates.sort();
-    }
-    if (parsed.dailyChallenges !== undefined) {
-      if (parsed.dailyChallenges === null || typeof parsed.dailyChallenges !== 'object' || Array.isArray(parsed.dailyChallenges)) {
+
+    for (let i: number = 0; i < recentGamesArr.length; i++) {
+      const id: string = recentGamesArr[i];
+      if (typeof id !== 'string' || !GameDataManager.isKnownGameId(id)) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      stagedDaily = GameDataManager.sanitizeDailyMap(parsed.dailyChallenges);
+      if (!stagedRecent.includes(id)) { stagedRecent.push(id); }
+      if (!stagedPlayed.includes(id)) { stagedPlayed.push(id); }
     }
-    if (parsed.settings !== undefined) {
-      if (parsed.settings === null || typeof parsed.settings !== 'object' || Array.isArray(parsed.settings)) {
+
+    const lastPlayedKeys: string[] = Object.keys(lastPlayedMap);
+    for (let i: number = 0; i < lastPlayedKeys.length; i++) {
+      const id: string = lastPlayedKeys[i];
+      const v: number | undefined = lastPlayedMap[id];
+      if (!GameDataManager.isKnownGameId(id) || typeof v !== 'number' || !Number.isSafeInteger(v) ||
+        v < 1 || v > MAX_DATE_TIMESTAMP_MS) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      const keys: string[] = Object.keys(parsed.settings);
-      for (let i: number = 0; i < keys.length; i++) {
-        const key: string = keys[i];
-        const value: boolean | string | number | undefined = parsed.settings[key];
-        if (key.length === 0 || key.length > 64) { continue; }
-        if (typeof value === 'boolean') { stagedSettings[key] = value; }
-        else if (typeof value === 'string' && value.length <= 64) { stagedSettings[key] = value; }
-        else if (key === 'soundVolume' && typeof value === 'number' && Number.isFinite(value) &&
-          value >= GameSound.MIN_VOLUME && value <= GameSound.MAX_VOLUME) {
-          stagedSettings.soundVolume = GameSound.normalizeVolume(value);
-        }
+      stagedLastPlayed[id] = v;
+      if (!stagedPlayed.includes(id)) { stagedPlayed.push(id); }
+    }
+
+    // Mirror restore() normalization so immediate in-memory state matches post-reboot state.
+    for (let i: number = 0; i < timeKeys.length; i++) {
+      const id: string = timeKeys[i];
+      if ((playTimesMap[id] ?? 0) > 0 && !stagedPlayed.includes(id)) {
+        stagedPlayed.push(id);
       }
     }
+
+    for (let i: number = 0; i < favoritesArr.length; i++) {
+      const id: string = favoritesArr[i];
+      if (typeof id !== 'string' || !isGameAvailable(id) ||
+        !GameDataManager.games.some((g: GameInfo): boolean => g.id === id)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      if (!stagedFavorites.includes(id)) { stagedFavorites.push(id); }
+    }
+
+    for (let i: number = 0; i < playDatesArr.length; i++) {
+      const key: string = playDatesArr[i];
+      if (typeof key !== 'string' || !isValidPlayDateKey(key)) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      if (!stagedPlayDates.includes(key)) { stagedPlayDates.push(key); }
+    }
+    stagedPlayDates.sort();
+    const finalPlayDates: string[] = stagedPlayDates.length > MAX_PLAY_DATES
+      ? stagedPlayDates.slice(stagedPlayDates.length - MAX_PLAY_DATES)
+      : stagedPlayDates;
+
+    const dailyKeys: string[] = Object.keys(dailyMap);
+    for (let i: number = 0; i < dailyKeys.length; i++) {
+      const key: string = dailyKeys[i];
+      const v: number | undefined = dailyMap[key];
+      if (!isValidDailyDateKey(key) || typeof v !== 'number' || !Number.isSafeInteger(v) ||
+        v < 0 || v > 1000000000) {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+      stagedDailyRaw[key] = v;
+    }
+    const stagedDaily: Record<string, number> = GameDataManager.sanitizeDailyMap(stagedDailyRaw);
+
+    const hapticsVal: boolean | string | number | undefined = settingsMap.hapticsEnabled;
+    const soundVal: boolean | string | number | undefined = settingsMap.soundEnabled;
+    const volumeVal: boolean | string | number | undefined = settingsMap.soundVolume;
+    const themeVal: boolean | string | number | undefined = settingsMap.themeMode;
+    const diffVal: boolean | string | number | undefined = settingsMap.defaultDifficulty;
+    const rememberVal: boolean | string | number | undefined = settingsMap.rememberDifficulty;
+    const confirmExitVal: boolean | string | number | undefined = settingsMap.confirmExitEnabled;
+    if (typeof hapticsVal !== 'boolean' || typeof soundVal !== 'boolean' ||
+      typeof volumeVal !== 'number' || !Number.isInteger(volumeVal) ||
+      volumeVal < GameSound.MIN_VOLUME || volumeVal > GameSound.MAX_VOLUME ||
+      (themeVal !== 'system' && themeVal !== 'light' && themeVal !== 'dark') ||
+      (diffVal !== GameDifficulty.EASY && diffVal !== GameDifficulty.NORMAL && diffVal !== GameDifficulty.HARD) ||
+      typeof rememberVal !== 'boolean' || typeof confirmExitVal !== 'boolean') {
+      return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+    }
+    const settingsKeys: string[] = Object.keys(settingsMap);
+    for (let i: number = 0; i < settingsKeys.length; i++) {
+      const key: string = settingsKeys[i];
+      const value: boolean | string | number | undefined = settingsMap[key];
+      if (key === 'hapticsEnabled' || key === 'soundEnabled' || key === 'soundVolume' ||
+        key === 'themeMode' || key === 'defaultDifficulty' || key === 'rememberDifficulty' ||
+        key === 'confirmExitEnabled') {
+        if (value !== undefined) { stagedSettings[key] = value; }
+      } else if (key.startsWith('difficulty_')) {
+        const gameId: string = key.substring('difficulty_'.length);
+        if (!GameDataManager.isKnownGameId(gameId) ||
+          (value !== GameDifficulty.EASY && value !== GameDifficulty.NORMAL && value !== GameDifficulty.HARD)) {
+          return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+        }
+        stagedSettings[key] = value;
+      } else if (key.startsWith('mode_')) {
+        const gameId: string = key.substring('mode_'.length);
+        if (!GameDataManager.isKnownGameId(gameId) || typeof value !== 'string' ||
+          !modesForGame(gameId).includes(value)) {
+          return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+        }
+        stagedSettings[key] = value;
+      } else if (key.startsWith('chessSide_')) {
+        const gameId: string = key.substring('chessSide_'.length);
+        if (!BACKUP_CHESS_IDS.includes(gameId) || (value !== 'first' && value !== 'second')) {
+          return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+        }
+        stagedSettings[key] = value;
+      } else if (key === 'sokobanMode') {
+        if (value !== 'campaign' && value !== 'random') {
+          return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+        }
+        stagedSettings[key] = value;
+      } else if (key === 'dailyFeaturedBatch') {
+        if (typeof value !== 'string' || !isValidDailyFeaturedBatch(value)) {
+          return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+        }
+        stagedSettings[key] = value;
+      } else {
+        return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
+      }
+    }
+
     let importedSaves: number = 0;
     if (parsed.savedGames !== undefined) {
-      if (parsed.savedGames === null || typeof parsed.savedGames !== 'object' || Array.isArray(parsed.savedGames)) {
+      if (!isPlainRecord(parsed.savedGames)) {
         return new BackupImportResult(false, 'invalid_schema', 0, 0, 0);
       }
-      const keys: string[] = Object.keys(parsed.savedGames);
-      for (let i: number = 0; i < keys.length; i++) {
-        const id: string = keys[i];
-        const payloadStr: string | undefined = parsed.savedGames[id];
-        if (typeof payloadStr !== 'string' || payloadStr.length === 0) { continue; }
-        if (id === '2048' && payloadStr.length <= MAX_SAVED_GAME_LENGTH) {
-          stagedSaved2048 = payloadStr; importedSaves++;
-        } else if (id === 'sudoku' && payloadStr.length <= MAX_SAVED_GAME_LENGTH) {
-          stagedSavedSudoku = payloadStr; importedSaves++;
-        } else if (isGameAvailable(id) && payloadStr.length <= MAX_GENERAL_SAVED_GAME_LENGTH &&
-          GameDataManager.games.some((g: GameInfo): boolean => g.id === id)) {
-          stagedSavedGames[id] = payloadStr; importedSaves++;
+      const savedMap: Record<string, string> = parsed.savedGames as Record<string, string>;
+      const saveKeys: string[] = Object.keys(savedMap);
+      for (let i: number = 0; i < saveKeys.length; i++) {
+        const id: string = saveKeys[i];
+        const payloadStr: string | undefined = savedMap[id];
+        if (typeof payloadStr !== 'string' || payloadStr.length === 0 ||
+          !GameSnapshotValidator.isValidSavedGame(id, payloadStr)) {
+          return new BackupImportResult(false, 'invalid_snapshot', 0, 0, 0);
+        }
+        if (id === '2048') {
+          stagedSaved2048 = payloadStr;
+          importedSaves++;
+        } else if (id === 'sudoku') {
+          stagedSavedSudoku = payloadStr;
+          importedSaves++;
+        } else {
+          stagedSavedGames[id] = payloadStr;
+          importedSaves++;
         }
       }
     }
 
-    // Atomic commit after full validation.
-    [KEY_HIGH_SCORES, KEY_MODE_RECORDS, KEY_PLAY_TIMES, KEY_GAME_STARTS, KEY_PLAYED_GAMES,
-      KEY_SETTINGS, KEY_RECENT_GAMES, KEY_LAST_PLAYED_AT, KEY_SAVED_2048, KEY_SAVED_SUDOKU,
-      KEY_SAVED_GAMES, KEY_FAVORITE_GAMES, KEY_PLAY_DATES, KEY_DAILY_CHALLENGES].forEach((key: string) => {
-      GameDataManager.persistence.allowOverwrite(key);
-    });
+    if (!GameDataManager.persistence.isReady()) {
+      return new BackupImportResult(false, 'storage_unavailable', 0, 0, 0);
+    }
+
+    // Build full serialized snapshot before mutating any in-memory state.
+    const serializedScores: Record<string, number> = {};
+    const serializedTimes: Record<string, number> = {};
+    for (let i: number = 0; i < GameDataManager.catalog.length; i++) {
+      const game: GameInfo = GameDataManager.catalog[i];
+      serializedScores[game.id] = stagedScores[game.id] ?? 0;
+      serializedTimes[game.id] = stagedTimes[game.id] ?? 0;
+    }
+    const archivedScoreKeys: string[] = Object.keys(stagedArchivedScores);
+    for (let i: number = 0; i < archivedScoreKeys.length; i++) {
+      serializedScores[archivedScoreKeys[i]] = stagedArchivedScores[archivedScoreKeys[i]];
+    }
+    const archivedTimeKeys: string[] = Object.keys(stagedArchivedTimes);
+    for (let i: number = 0; i < archivedTimeKeys.length; i++) {
+      serializedTimes[archivedTimeKeys[i]] = stagedArchivedTimes[archivedTimeKeys[i]];
+    }
+
+    const entries: PrefEntry[] = [
+      new PrefEntry(KEY_HIGH_SCORES, JSON.stringify(serializedScores)),
+      new PrefEntry(KEY_MODE_RECORDS, JSON.stringify(stagedModes)),
+      new PrefEntry(KEY_PLAY_TIMES, JSON.stringify(serializedTimes)),
+      new PrefEntry(KEY_GAME_STARTS, JSON.stringify(stagedStarts)),
+      new PrefEntry(KEY_PLAYED_GAMES, JSON.stringify(stagedPlayed)),
+      new PrefEntry(KEY_SETTINGS, JSON.stringify(stagedSettings)),
+      new PrefEntry(KEY_RECENT_GAMES, JSON.stringify(stagedRecent)),
+      new PrefEntry(KEY_LAST_PLAYED_AT, JSON.stringify(stagedLastPlayed)),
+      new PrefEntry(KEY_SAVED_2048, stagedSaved2048),
+      new PrefEntry(KEY_SAVED_SUDOKU, stagedSavedSudoku),
+      new PrefEntry(KEY_SAVED_GAMES, JSON.stringify(stagedSavedGames)),
+      new PrefEntry(KEY_FAVORITE_GAMES, JSON.stringify(stagedFavorites)),
+      new PrefEntry(KEY_PLAY_DATES, JSON.stringify(finalPlayDates)),
+      new PrefEntry(KEY_DAILY_CHALLENGES, JSON.stringify(stagedDaily))
+    ];
+
+    if (!GameDataManager.persistence.commitBatch(entries)) {
+      return new BackupImportResult(false, 'storage_error', 0, 0, 0);
+    }
+
+    // Commit in-memory state only after persistence succeeded completely.
     for (let i: number = 0; i < GameDataManager.catalog.length; i++) {
       const g: GameInfo = GameDataManager.catalog[i];
       g.highScore = stagedScores[g.id] ?? 0;
@@ -899,28 +1061,26 @@ export class GameDataManager {
     GameDataManager.archivedHighScores = stagedArchivedScores;
     GameDataManager.archivedPlayTimesMs = stagedArchivedTimes;
     GameDataManager.gameStarts = stagedStarts;
-    GameDataManager.gameStartsDirty = true;
+    GameDataManager.gameStartsDirty = false;
     GameDataManager.modeRecords = stagedModes;
-    GameDataManager.modeRecordsDirty = true;
+    GameDataManager.modeRecordsDirty = false;
     GameDataManager.playedGameIds = stagedPlayed;
     GameDataManager.recentGameIds = stagedRecent;
     GameDataManager.lastPlayedAtByGame = stagedLastPlayed;
     GameDataManager.favoriteGameIds = stagedFavorites;
-    GameDataManager.favoritesDirty = true;
-    GameDataManager.playDates = stagedPlayDates.length > MAX_PLAY_DATES
-      ? stagedPlayDates.slice(stagedPlayDates.length - MAX_PLAY_DATES) : stagedPlayDates;
-    GameDataManager.playDatesDirty = true;
+    GameDataManager.favoritesDirty = false;
+    GameDataManager.playDates = finalPlayDates;
+    GameDataManager.playDatesDirty = false;
     GameDataManager.dailyChallenges = stagedDaily;
-    GameDataManager.dailyChallengesDirty = true;
+    GameDataManager.dailyChallengesDirty = false;
     GameDataManager.settings = stagedSettings;
     GameDataManager.saved2048 = stagedSaved2048;
     GameDataManager.savedSudoku = stagedSavedSudoku;
     GameDataManager.savedGames = stagedSavedGames;
-    GameDataManager.savedGamesDirty = true;
+    GameDataManager.savedGamesDirty = false;
     GameDataManager.savedGameRevision++;
     gameSound.setEnabled(GameDataManager.getSetting('soundEnabled', true));
     gameSound.setVolume(GameDataManager.getSoundVolume());
-    GameDataManager.persistence.flushNow(true);
     return new BackupImportResult(true, '', touchedGames.size, Object.keys(stagedDaily).length, importedSaves);
   }
 

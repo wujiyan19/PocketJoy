@@ -15,6 +15,7 @@ import { GameResultDialog } from '../../components/GameResultDialog';
 import { ExitConfirmDialog } from '../../components/ExitConfirmDialog';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
 import { DailyChallengeSpec, dailyChallengeSession } from '../../common/DailyChallenge';
+import { LocalGameSave } from '../../common/LocalGameSave';
 import { ScreenUtils } from '../../common/ScreenUtils';
 import { range } from '../../common/Range';
 import { GameLifecycleBus } from '../../common/GameLifecycleBus';
@@ -110,6 +111,7 @@ export struct Match3Page {
           showScore: false,
           showPause: false,
           showDifficulty: false,
+          dailyChallengeLocked: this.viewModel.dailyChallengeDate.length > 0,
           onBack: () => { this.requestExit(); },
           onPauseToggle: () => {},
           onRestart: () => { this.viewModel.startGame(); }
@@ -327,7 +329,7 @@ export struct Match3Page {
       // 对局中返回确认弹窗
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('match3', this.viewModel.dailyChallengeDate.length > 0, this.viewModel.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })

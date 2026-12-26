@@ -1022,11 +1022,11 @@
     },
     {
       "name": "settings_clear_desc",
-      "value": "Delete scores, play history and local Sudoku/2048 saves."
+      "value": "Delete all scores, play history, saved games, play streaks, and daily challenge records."
     },
     {
       "name": "settings_clear_confirm",
-      "value": "Delete all scores, play history and local Sudoku/2048 saves? This cannot be undone. Appearance and gameplay preferences will be kept."
+      "value": "Delete all game scores, play history, all local saved games, play streak dates, and daily challenge records? This cannot be undone. Your favorites, appearance theme, and gameplay preferences will be kept."
     },
     {
       "name": "settings_clear_action",
@@ -3503,6 +3503,26 @@
     {
       "name": "settings_backup_import_done",
       "value": "Backup restored"
+    },
+    {
+      "name": "daily_challenge_exit_desc",
+      "value": "Daily challenge progress is not saved and will restart next time. Your normal saved game is unaffected. Exit anyway?"
+    },
+    {
+      "name": "daily_challenge_rules_locked",
+      "value": "Rules and difficulty are locked for today's daily challenge"
+    },
+    {
+      "name": "continuation_daily_unsupported",
+      "value": "This daily challenge cannot be continued on another device right now"
+    },
+    {
+      "name": "settings_backup_import_storage_failed",
+      "value": "Failed to save restored backup. Your existing data was kept."
+    },
+    {
+      "name": "settings_backup_export_too_large",
+      "value": "Backup data exceeds the size limit and could not be exported"
     }
   ]
 }

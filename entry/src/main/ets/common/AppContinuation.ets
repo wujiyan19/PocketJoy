@@ -3,6 +3,12 @@ import { GameSessionTransfer, ContinuationValidation } from './GameSessionTransf
 import { GameRoutes } from '../router/GameRouteRegistry';
 import { isGameAvailable } from './GameAvailability';
 import { MERGED_GAME_IDS, gameEntryForMode } from './GameModes';
+import {
+  DAILY_CONTINUATION_UNSUPPORTED,
+  DailyContinuationCheck,
+  inspectDailyContinuationPayload,
+  isValidDailyDateKey
+} from './DailyChallenge';
 
 export interface ContinuationNavigationState {
   tab: number;
@@ -13,6 +19,7 @@ export interface AppContinuationState extends ContinuationNavigationState {
   version: number;
   gameId: string;
   gamePayload: string;
+  dailyChallengeDate?: string;
 }
 
 /** Explicit navigation and game restoration for both cold and already-running targets. */
@@ -25,6 +32,8 @@ export class AppContinuation {
   private static stateHandler: (active: boolean) => void = () => {};
   private static failureHandler: (() => void) | null = null;
   private static pendingFailure: boolean = false;
+  private static rejectHandler: ((reason: string) => void) | null = null;
+  private static pendingRejectReason: string | null = null;
   private static restoring: boolean = false;
 
   static setRestoring(restoring: boolean): void {
@@ -46,6 +55,21 @@ export class AppContinuation {
     else { AppContinuation.pendingFailure = true; }
   }
 
+  static setRejectHandler(handler: (reason: string) => void): void {
+    AppContinuation.rejectHandler = handler;
+    if (AppContinuation.pendingRejectReason !== null) {
+      const reason: string = AppContinuation.pendingRejectReason;
+      AppContinuation.pendingRejectReason = null;
+      handler(reason);
+    }
+  }
+
+  static reportReject(reason: string): void {
+    const handler: ((reason: string) => void) | null = AppContinuation.rejectHandler;
+    if (handler !== null) { handler(reason); }
+    else { AppContinuation.pendingRejectReason = reason; }
+  }
+
   static setStateHandler(handler: (active: boolean) => void): void {
     AppContinuation.stateHandler = handler;
     handler(!AppContinuation.restoring && AppContinuation.captureNavigation !== null);
@@ -65,8 +89,10 @@ export class AppContinuation {
     AppContinuation.captureNavigation = null;
     AppContinuation.restoreNavigation = null;
     AppContinuation.failureHandler = null;
+    AppContinuation.rejectHandler = null;
     AppContinuation.pending = null;
     AppContinuation.pendingFailure = false;
+    AppContinuation.pendingRejectReason = null;
     AppContinuation.restoring = false;
     GameSessionTransfer.setFailureHandler(() => {});
     GameSessionTransfer.setRestoredHandler(() => {});
@@ -82,13 +108,23 @@ export class AppContinuation {
     const gameIndex: number = paths.length > 0 && paths[0] === 'PlayHistoryPage' ? 1 : 0;
     const first: string = paths.length > gameIndex ? paths[gameIndex] : '';
     const gameId: string = GameRoutes.gameIdForRoute(first);
+    const gamePayload: string = gameId.length > 0 ? GameLifecycleBus.exportSession(gameId) : '';
     const state: AppContinuationState = {
       version: 1,
       tab: navigation.tab,
       paths: paths,
       gameId: gameId,
-      gamePayload: gameId.length > 0 ? GameLifecycleBus.exportSession(gameId) : ''
+      gamePayload: gamePayload
     };
+    if (gameId.length > 0) {
+      const dailyCheck: DailyContinuationCheck = inspectDailyContinuationPayload(gameId, gamePayload);
+      if (dailyCheck.present) {
+        if (!dailyCheck.valid || dailyCheck.spec === null) {
+          throw new Error(DAILY_CONTINUATION_UNSUPPORTED);
+        }
+        state.dailyChallengeDate = dailyCheck.spec.dateKey;
+      }
+    }
     const payload: string = JSON.stringify(state);
     if (!AppContinuation.isValid(state) || payload.length > AppContinuation.MAX_PAYLOAD_LENGTH) {
       throw new Error('Unsupported continuation state');
@@ -141,6 +177,21 @@ export class AppContinuation {
       if (pathCount > 2 || (pathCount === 2 &&
         (first !== 'SettingsPage' || state.paths[gameIndex + 1] !== 'AboutPage'))) { return false; }
     }
-    return state.gameId === gameId && (gameId.length > 0 ? state.gamePayload.length > 0 : state.gamePayload === '');
+    if (state.gameId !== gameId || !(gameId.length > 0 ? state.gamePayload.length > 0 : state.gamePayload === '')) {
+      return false;
+    }
+    if (state.dailyChallengeDate !== undefined) {
+      if (gameId.length === 0 || typeof state.dailyChallengeDate !== 'string' || !isValidDailyDateKey(state.dailyChallengeDate)) {
+        return false;
+      }
+      const dailyCheck: DailyContinuationCheck = inspectDailyContinuationPayload(gameId, state.gamePayload);
+      return dailyCheck.present && dailyCheck.valid && dailyCheck.spec !== null &&
+        dailyCheck.spec.dateKey === state.dailyChallengeDate;
+    }
+    if (gameId.length > 0) {
+      const dailyCheck: DailyContinuationCheck = inspectDailyContinuationPayload(gameId, state.gamePayload);
+      if (dailyCheck.present) { return false; }
+    }
+    return true;
   }
 }

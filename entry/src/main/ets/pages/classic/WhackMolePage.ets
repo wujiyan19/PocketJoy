@@ -1,6 +1,7 @@
 import { PageDestination } from '../../components/PageDestination';
 import { resolveString } from '../../common/I18nUtils';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
+import { LocalGameSave } from '../../common/LocalGameSave';
 /**
  * 打地鼠 —— View 层（纯展示与组装）
  *
@@ -178,7 +179,7 @@ export struct WhackMolePage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('whackmole', false, this.viewModel.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })

@@ -1,6 +1,7 @@
 import { PageDestination } from '../../components/PageDestination';
 import { resolveString } from '../../common/I18nUtils';
 import { GameSessionTransfer } from '../../common/GameSessionTransfer';
+import { LocalGameSave } from '../../common/LocalGameSave';
 /**
  * 猜数字 —— View 层（纯展示与组装）
  *
@@ -245,7 +246,7 @@ export struct GuessNumberPage {
 
       if (this.viewModel.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription('guessnumber', false, this.viewModel.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.viewModel.dismissExitConfirm(); }
         })

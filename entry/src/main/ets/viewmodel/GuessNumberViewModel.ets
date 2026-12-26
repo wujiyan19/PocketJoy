@@ -182,6 +182,11 @@ export class GuessNumberViewModel implements GameLifecycleObserver {
     this.resumePending = false;
   }
 
+  willSaveOnExit(): boolean {
+    return !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status !== GameStatus.OVER && this.hasProgress() && LocalGameSave.canSaveLocally(GAME_ID);
+  }
+
   hasProgress(): boolean { return this.status !== GameStatus.OVER && (this.tries > 0 || this.input.length > 0); }
 
   continuationGameId(): string { return GAME_ID; }

@@ -11,7 +11,14 @@ import { GameDataManager } from '../model/GameData';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { Game2048Rules, SpawnResult, SwipeDir, SwipeResult } from '../model/game/Game2048Model';
 import { RandomSource, RealRandom, SeededRandom } from '../model/game/RandomSource';
-import { DailyChallengeSpec } from '../common/DailyChallenge';
+import {
+  canSafelyContinueDaily,
+  DAILY_CONTINUATION_UNSUPPORTED,
+  DailyChallengeContinuation,
+  DailyChallengeSpec,
+  parseDailyContinuation,
+  serializeDailyContinuation
+} from '../common/DailyChallenge';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
 
 const SIZE = 4;
@@ -35,6 +42,7 @@ interface Game2048ContinuationState {
   status: GameStatus;
   difficulty: GameDifficulty;
   reached2048?: boolean;
+  dailyChallenge?: DailyChallengeContinuation;
 }
 
 @ObservedV2
@@ -62,6 +70,8 @@ export class Game2048ViewModel implements GameLifecycleObserver {
 
   private rules: Game2048Rules = new Game2048Rules(SIZE);
   private rng: RandomSource;
+  private baseRng: RandomSource;
+  private dailyChallengeSpec: DailyChallengeSpec | null = null;
   /** 最近一次滑动「每格来源」（供 View 计算位移动画）。
    *  @Trace：rebuildTiles() 通过 sourceAt() 读取此字段判断方块来源，
    *  若不加 @Trace，框架无法追踪依赖，滑动后方块身份判定可能出错。 */
@@ -69,6 +79,7 @@ export class Game2048ViewModel implements GameLifecycleObserver {
 
   constructor(rng?: RandomSource) {
     this.rng = rng ?? new RealRandom();
+    this.baseRng = this.rng;
     this.highScore = GameDataManager.getGameById(GAME_ID)?.highScore ?? 0;
   }
 
@@ -82,7 +93,7 @@ export class Game2048ViewModel implements GameLifecycleObserver {
   modeBest(): number { return Math.max(this.score, GameDataManager.getModeScore(GAME_ID, this.difficulty)); }
 
   changeDifficulty(d: GameDifficulty): void {
-    if (this.resumePending) { return; }
+    if (this.resumePending || this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     GameDataManager.rememberGameDifficulty(GAME_ID, d);
     if (this.difficulty === d) { return; }
     this.settleCurrentScore(); this.score = 0;
@@ -91,21 +102,27 @@ export class Game2048ViewModel implements GameLifecycleObserver {
   }
 
   startDailyChallenge(spec: DailyChallengeSpec): void {
-    this.rng = new SeededRandom(spec.seed);
-    this.difficulty = spec.difficulty;
-    this.dailyChallengeDate = spec.dateKey;
-    this.dailyTargetScore = spec.targetScore;
-    this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    this.dailyChallengeSpec = spec;
     this.newGame(true);
   }
 
   /** 只铺开局数据（初始化/单测用） */
-  newGame(keepDaily: boolean = false): void {
+  newGame(keepDaily?: boolean): void {
     gameSound.stop(GAME_ID);
-    if (!keepDaily) {
+    const stayDaily: boolean = keepDaily !== undefined ? keepDaily : this.dailyChallengeSpec !== null;
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (stayDaily && spec !== null) {
+      this.rng = new SeededRandom(spec.seed);
+      this.difficulty = spec.difficulty;
+      this.dailyChallengeDate = spec.dateKey;
+      this.dailyTargetScore = spec.targetScore;
+      this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    } else {
+      this.dailyChallengeSpec = null;
       this.dailyChallengeDate = '';
       this.dailyTargetScore = 0;
       this.dailyChallengeCompleted = false;
+      this.rng = this.baseRng;
     }
     this.resumePending = false;
     this.confirmExit = false;
@@ -129,7 +146,7 @@ export class Game2048ViewModel implements GameLifecycleObserver {
   startGame(): void {
     gameSound.stop(GAME_ID);
     this.settleCurrentScore();
-    this.newGame(this.dailyChallengeDate.length > 0);
+    this.newGame(this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0);
   }
 
   private spawnTile(): void {
@@ -165,9 +182,11 @@ export class Game2048ViewModel implements GameLifecycleObserver {
     this.saveRestoreFailed = false;
     this.spawnTile();
     if (this.score > this.highScore) { this.highScore = this.score; }
-    if (this.dailyChallengeDate.length > 0 && !this.dailyChallengeCompleted && this.score >= this.dailyTargetScore) {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (spec !== null && this.dailyChallengeDate === spec.dateKey &&
+      this.difficulty === spec.difficulty && !this.dailyChallengeCompleted && this.score >= this.dailyTargetScore) {
       this.dailyChallengeCompleted = true;
-      GameDataManager.recordDailyChallengeCompleted(this.dailyChallengeDate, this.score);
+      GameDataManager.recordDailyChallengeCompleted(spec.dateKey, this.score);
       GameDataManager.flushNow();
     }
     if (this.rules.isGameOver(this.board)) {
@@ -276,7 +295,7 @@ export class Game2048ViewModel implements GameLifecycleObserver {
       const state: Game2048ContinuationState = JSON.parse(payload) as Game2048ContinuationState;
       if (state === null || state.status !== GameStatus.PLAYING || !V.matrix(state.board, 4, 4, 0, 1073741824) ||
           state.board.reduce((count: number, row: number[]) => count + row.filter((value: number) => value > 0).length, 0) < 2 ||
-          this.rules.isGameOver(state.board) || !this.importContinuation(payload)) {
+          this.rules.isGameOver(state.board) || !this.importContinuation(payload, false)) {
         throw new Error('Invalid saved game');
       }
       this.resumePending = true;
@@ -294,12 +313,19 @@ export class Game2048ViewModel implements GameLifecycleObserver {
   }
 
   saveCurrentGame(): void {
-    if (this.dailyChallengeDate.length > 0) { return; }
+    if (this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     if (this.resumePending || this.savedGameRevision !== GameDataManager.getSavedGameRevision()) { return; }
     if (this.status === GameStatus.OVER) { GameDataManager.setSavedGame(GAME_ID, ''); return; }
     if (this.status === GameStatus.PLAYING && this.board.some((row: number[]) => row.some((value: number) => value > 0))) {
       GameDataManager.setSavedGame(GAME_ID, this.exportContinuation());
     }
+  }
+
+  willSaveOnExit(): boolean {
+    return this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0 &&
+      !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status === GameStatus.PLAYING &&
+      this.board.some((row: number[]) => row.some((value: number) => value > 0));
   }
 
   hasProgress(): boolean {
@@ -312,6 +338,13 @@ export class Game2048ViewModel implements GameLifecycleObserver {
 
   /** Capture only game data; exporting never pauses or mutates the source game. */
   exportContinuation(): string {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    const isDaily: boolean = spec !== null || this.dailyChallengeDate.length > 0;
+    if (isDaily) {
+      if (spec === null || !canSafelyContinueDaily(GAME_ID, spec) || this.difficulty !== spec.difficulty) {
+        throw new Error(DAILY_CONTINUATION_UNSUPPORTED);
+      }
+    }
 
     const state: Game2048ContinuationState = {
       version: 1,
@@ -320,13 +353,14 @@ export class Game2048ViewModel implements GameLifecycleObserver {
       highScore: this.highScore,
       status: this.status,
       difficulty: this.difficulty,
-      reached2048: this.reached2048 ? true : undefined
+      reached2048: this.reached2048 ? true : undefined,
+      dailyChallenge: isDaily ? serializeDailyContinuation(spec, this.rng) : undefined
     };
     return JSON.stringify(state);
   }
 
   /** Validate completely before replacing a running game. Rebuild observed class instances. */
-  importContinuation(payload: string): boolean {
+  importContinuation(payload: string, allowDaily: boolean = true): boolean {
     try {
       if (payload.length > 65536) { return false; }
       const s: Game2048ContinuationState = JSON.parse(payload) as Game2048ContinuationState;
@@ -335,6 +369,12 @@ export class Game2048ViewModel implements GameLifecycleObserver {
           (s.status !== GameStatus.PLAYING && s.status !== GameStatus.PAUSED && s.status !== GameStatus.OVER && s.status !== GameStatus.IDLE) ||
           (s.difficulty !== GameDifficulty.EASY && s.difficulty !== GameDifficulty.NORMAL && s.difficulty !== GameDifficulty.HARD)) { return false; }
       if (s.reached2048 !== undefined && typeof s.reached2048 !== 'boolean') { return false; }
+      let dailySpec: DailyChallengeSpec | null = null;
+      if (s.dailyChallenge !== undefined) {
+        if (!allowDaily) { return false; }
+        dailySpec = parseDailyContinuation(GAME_ID, s.dailyChallenge, s.difficulty);
+        if (dailySpec === null) { return false; }
+      }
       if (!V.matrix(s.board, 4, 4, 0, 1073741824)) { return false; }
       for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 4; c++) {
@@ -349,6 +389,20 @@ export class Game2048ViewModel implements GameLifecycleObserver {
       GameDataManager.updateHighScore(GAME_ID, this.highScore);
       this.status = s.status;
       this.difficulty = s.difficulty;
+      if (dailySpec !== null) {
+        this.dailyChallengeSpec = dailySpec;
+        this.dailyChallengeDate = dailySpec.dateKey;
+        this.dailyTargetScore = dailySpec.targetScore;
+        this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(dailySpec.dateKey);
+        const dailyInfo: DailyChallengeContinuation = s.dailyChallenge as DailyChallengeContinuation;
+        this.rng = new SeededRandom(dailyInfo.rngState !== undefined ? dailyInfo.rngState : dailySpec.seed);
+      } else {
+        this.dailyChallengeSpec = null;
+        this.dailyChallengeDate = '';
+        this.dailyTargetScore = 0;
+        this.dailyChallengeCompleted = false;
+        this.rng = this.baseRng;
+      }
       this.confirmExit = false;
       this.resumePending = false;
       this.undoStack = [];

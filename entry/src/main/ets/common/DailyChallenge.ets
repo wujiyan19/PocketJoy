@@ -1,7 +1,33 @@
 import { GameDifficulty } from './GameDifficulty';
+import { RandomSource, SeededRandom } from '../model/game/RandomSource';
 
 export const DAILY_CHALLENGE_GAMES: string[] = ['sudoku', 'minesweeper', 'sokoban', '2048', 'match3'];
+export const DAILY_CONTINUATION_UNSUPPORTED: string = 'Daily challenge continuation unsupported';
 const DATE_KEY_PATTERN: RegExp = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface DailyChallengeContinuation {
+  dateKey: string;
+  seed: number;
+  difficulty: GameDifficulty;
+  targetScore: number;
+  rngState?: number;
+}
+
+export class DailyContinuationCheck {
+  present: boolean;
+  valid: boolean;
+  spec: DailyChallengeSpec | null;
+
+  constructor(present: boolean, valid: boolean, spec: DailyChallengeSpec | null) {
+    this.present = present;
+    this.valid = valid;
+    this.spec = spec;
+  }
+}
+
+interface DailyContinuationEnvelope {
+  dailyChallenge?: DailyChallengeContinuation;
+}
 
 /** Deterministic offline daily challenge definition for one local calendar date. */
 export class DailyChallengeSpec {
@@ -174,3 +200,67 @@ class DailyChallengeLaunch {
 }
 
 export const dailyChallengeSession: DailyChallengeLaunch = new DailyChallengeLaunch();
+
+export function canSafelyContinueDaily(gameId: string, spec: DailyChallengeSpec | null): boolean {
+  if (spec === null || !isValidDailyDateKey(spec.dateKey)) { return false; }
+  const canonical: DailyChallengeSpec = dailyChallengeForDate(spec.dateKey);
+  return canonical.gameId === gameId && canonical.seed === spec.seed &&
+    canonical.difficulty === spec.difficulty && canonical.targetScore === spec.targetScore;
+}
+
+export function serializeDailyContinuation(spec: DailyChallengeSpec | null, rng?: RandomSource): DailyChallengeContinuation | undefined {
+  if (spec === null) { return undefined; }
+  if (rng instanceof SeededRandom) {
+    return {
+      dateKey: spec.dateKey,
+      seed: spec.seed,
+      difficulty: spec.difficulty,
+      targetScore: spec.targetScore,
+      rngState: rng.getState()
+    };
+  }
+  return {
+    dateKey: spec.dateKey,
+    seed: spec.seed,
+    difficulty: spec.difficulty,
+    targetScore: spec.targetScore
+  };
+}
+
+export function parseDailyContinuation(
+  gameId: string,
+  raw: DailyChallengeContinuation | undefined,
+  expectedDifficulty?: GameDifficulty
+): DailyChallengeSpec | null {
+  if (raw === undefined || raw === null || typeof raw !== 'object' || Array.isArray(raw)) { return null; }
+  if (typeof raw.dateKey !== 'string' || !isValidDailyDateKey(raw.dateKey)) { return null; }
+  const canonical: DailyChallengeSpec = dailyChallengeForDate(raw.dateKey);
+  if (canonical.gameId !== gameId || raw.seed !== canonical.seed ||
+    raw.difficulty !== canonical.difficulty || raw.targetScore !== canonical.targetScore) {
+    return null;
+  }
+  if (expectedDifficulty !== undefined && expectedDifficulty !== canonical.difficulty) {
+    return null;
+  }
+  if (raw.rngState !== undefined &&
+    (typeof raw.rngState !== 'number' || !Number.isInteger(raw.rngState) || raw.rngState < 0 || raw.rngState > 2147483647)) {
+    return null;
+  }
+  return canonical;
+}
+
+export function inspectDailyContinuationPayload(gameId: string, payload: string): DailyContinuationCheck {
+  try {
+    const parsed: DailyContinuationEnvelope = JSON.parse(payload) as DailyContinuationEnvelope;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return new DailyContinuationCheck(false, false, null);
+    }
+    if (parsed.dailyChallenge === undefined) {
+      return new DailyContinuationCheck(false, true, null);
+    }
+    const spec: DailyChallengeSpec | null = parseDailyContinuation(gameId, parsed.dailyChallenge);
+    return new DailyContinuationCheck(true, spec !== null, spec);
+  } catch (e) {
+    return new DailyContinuationCheck(false, false, null);
+  }
+}

@@ -422,6 +422,11 @@ export class BrickBreakerViewModel implements GameLifecycleObserver {
     }
   }
 
+  willSaveOnExit(): boolean {
+    return !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status !== GameStatus.OVER && this.hasProgress() && LocalGameSave.canSaveLocally(GAME_ID);
+  }
+
   hasProgress(): boolean { return this.started && this.status !== GameStatus.OVER; }
 
   continuationGameId(): string { return GAME_ID; }

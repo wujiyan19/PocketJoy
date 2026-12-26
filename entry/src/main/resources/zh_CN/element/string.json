@@ -1022,11 +1022,11 @@
     },
     {
       "name": "settings_clear_desc",
-      "value": "删除战绩、游玩记录及数独和2048的本地存档"
+      "value": "删除全部战绩、游玩记录、所有本地存档、连续游玩与每日挑战记录"
     },
     {
       "name": "settings_clear_confirm",
-      "value": "将删除全部游戏的战绩、游玩记录及数独和2048的本地存档，无法撤销。你的主题和游戏偏好会保留。确定清空吗？"
+      "value": "将删除全部游戏的战绩、游玩记录、所有本地对局存档、连续游玩天数以及每日挑战记录，无法撤销。你的收藏列表、主题外观和游戏偏好设置会保留。确定清空吗？"
     },
     {
       "name": "settings_clear_action",
@@ -3503,6 +3503,26 @@
     {
       "name": "settings_backup_import_done",
       "value": "备份恢复成功"
+    },
+    {
+      "name": "daily_challenge_exit_desc",
+      "value": "每日挑战进度不会保存，退出后需重新开始，但不影响普通模式存档。确定退出吗？"
+    },
+    {
+      "name": "daily_challenge_rules_locked",
+      "value": "每日挑战已锁定当日规则与难度"
+    },
+    {
+      "name": "continuation_daily_unsupported",
+      "value": "当前每日挑战暂不支持接续，请在本设备继续完成"
+    },
+    {
+      "name": "settings_backup_import_storage_failed",
+      "value": "备份保存失败，已保留原有数据"
+    },
+    {
+      "name": "settings_backup_export_too_large",
+      "value": "备份数据超出大小限制，导出失败"
     }
   ]
 }

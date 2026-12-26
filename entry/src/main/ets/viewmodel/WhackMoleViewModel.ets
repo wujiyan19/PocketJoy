@@ -244,6 +244,11 @@ export class WhackMoleViewModel implements GameLifecycleObserver {
     }
   }
 
+  willSaveOnExit(): boolean {
+    return !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status !== GameStatus.OVER && this.hasProgress() && LocalGameSave.canSaveLocally(GAME_ID);
+  }
+
   hasProgress(): boolean { return this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED; }
 
   continuationGameId(): string { return GAME_ID; }

@@ -161,6 +161,11 @@ export class SlidePuzzleViewModel implements GameLifecycleObserver {
     this.resumePending = false;
   }
 
+  willSaveOnExit(): boolean {
+    return !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status !== GameStatus.OVER && this.hasProgress() && LocalGameSave.canSaveLocally(GAME_ID);
+  }
+
   hasProgress(): boolean { return this.status !== GameStatus.OVER && this.steps > 0; }
 
   continuationGameId(): string { return GAME_ID; }

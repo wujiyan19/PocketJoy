@@ -10,7 +10,14 @@ import { GameDataManager } from '../model/GameData';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { Match3Rules, Match3ChainPlan, Match3Special, Match3StepResult } from '../model/game/Match3Model';
 import { RandomSource, RealRandom, SeededRandom } from '../model/game/RandomSource';
-import { DailyChallengeSpec } from '../common/DailyChallenge';
+import {
+  canSafelyContinueDaily,
+  DAILY_CONTINUATION_UNSUPPORTED,
+  DailyChallengeContinuation,
+  DailyChallengeSpec,
+  parseDailyContinuation,
+  serializeDailyContinuation
+} from '../common/DailyChallenge';
 import { Haptics } from '../common/Haptics';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
 import { LocalGameSave } from '../common/LocalGameSave';
@@ -31,6 +38,7 @@ interface Match3ContinuationState {
   status: GameStatus;
   selectedRow: number;
   selectedCol: number;
+  dailyChallenge?: DailyChallengeContinuation;
 }
 
 @ObservedV2
@@ -55,6 +63,8 @@ export class Match3ViewModel implements GameLifecycleObserver {
 
   private rules: Match3Rules = new Match3Rules();
   private rng: RandomSource;
+  private baseRng: RandomSource;
+  private dailyChallengeSpec: DailyChallengeSpec | null = null;
   private cascadeTimer: number = -1;
   private hintTimer: number = -1;
   private pendingPlan: Match3ChainPlan | null = null;
@@ -63,6 +73,7 @@ export class Match3ViewModel implements GameLifecycleObserver {
 
   constructor(rng?: RandomSource) {
     this.rng = rng ?? new RealRandom();
+    this.baseRng = this.rng;
     this.highScore = GameDataManager.getGameById(GAME_ID)?.highScore ?? 0;
     this.specials = this.rules.emptySpecials();
   }
@@ -121,9 +132,11 @@ export class Match3ViewModel implements GameLifecycleObserver {
     if (this.score > this.highScore) {
       this.highScore = this.score;
     }
-    if (this.dailyChallengeDate.length > 0 && !this.dailyChallengeCompleted && this.score >= this.dailyTargetScore) {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (spec !== null && this.dailyChallengeDate === spec.dateKey &&
+      !this.dailyChallengeCompleted && this.score >= this.dailyTargetScore) {
       this.dailyChallengeCompleted = true;
-      GameDataManager.recordDailyChallengeCompleted(this.dailyChallengeDate, this.score);
+      GameDataManager.recordDailyChallengeCompleted(spec.dateKey, this.score);
       GameDataManager.flushNow();
     }
     if (this.movesLeft === 0) {
@@ -131,7 +144,9 @@ export class Match3ViewModel implements GameLifecycleObserver {
       this.hintCells = [];
       gameSound.play(GAME_ID, GameSoundEvent.DRAW);
       this.status = GameStatus.OVER;
-      if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(GAME_ID, this.savedGameRevision); }
+      if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
+        LocalGameSave.clear(GAME_ID, this.savedGameRevision);
+      }
       GameDataManager.updateHighScore(GAME_ID, this.score);
     } else {
       this.scheduleHint();
@@ -186,20 +201,26 @@ export class Match3ViewModel implements GameLifecycleObserver {
   }
 
   startDailyChallenge(spec: DailyChallengeSpec): void {
-    this.rng = new SeededRandom(spec.seed);
-    this.dailyChallengeDate = spec.dateKey;
-    this.dailyTargetScore = spec.targetScore;
-    this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    this.dailyChallengeSpec = spec;
     this.startGame(true);
   }
 
   /** 开局：生成棋盘、重置指标、记录最近游玩 */
-  startGame(keepDaily: boolean = false): void {
+  startGame(keepDaily?: boolean): void {
     gameSound.stop(GAME_ID);
-    if (!keepDaily) {
+    const stayDaily: boolean = keepDaily !== undefined ? keepDaily : this.dailyChallengeSpec !== null;
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (stayDaily && spec !== null) {
+      this.rng = new SeededRandom(spec.seed);
+      this.dailyChallengeDate = spec.dateKey;
+      this.dailyTargetScore = spec.targetScore;
+      this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    } else {
+      this.dailyChallengeSpec = null;
       this.dailyChallengeDate = '';
       this.dailyTargetScore = 0;
       this.dailyChallengeCompleted = false;
+      this.rng = this.baseRng;
     }
     this.clearTimers();
     this.pendingPlan = null;
@@ -211,7 +232,9 @@ export class Match3ViewModel implements GameLifecycleObserver {
     this.confirmExit = false;
     this.resumePending = false;
     this.savedGameRevision = GameDataManager.getSavedGameRevision();
-    if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(GAME_ID, this.savedGameRevision); }
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
+      LocalGameSave.clear(GAME_ID, this.savedGameRevision);
+    }
     GameDataManager.recordGameStarted(GAME_ID);
     this.board = this.rules.generateBoard(this.rng);
     this.specials = this.rules.emptySpecials();
@@ -334,7 +357,7 @@ export class Match3ViewModel implements GameLifecycleObserver {
     this.settlePendingCascade();
     this.clearTimers();
     this.settleCurrentScore();
-    if (this.dailyChallengeDate.length === 0) {
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
       LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
         this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
     }
@@ -373,7 +396,7 @@ export class Match3ViewModel implements GameLifecycleObserver {
     this.settlePendingCascade();
     this.clearTimers();
     this.settleCurrentScore();
-    if (this.dailyChallengeDate.length === 0) {
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
       LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
         this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
     }
@@ -384,7 +407,7 @@ export class Match3ViewModel implements GameLifecycleObserver {
   offerSavedGame(): boolean {
     const payload: string = GameDataManager.getSavedGame(GAME_ID);
     if (payload.length === 0) { return false; }
-    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+    if (!this.importContinuation(payload, false) || this.status === GameStatus.OVER) {
       LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
       return false;
     }
@@ -398,12 +421,25 @@ export class Match3ViewModel implements GameLifecycleObserver {
     this.scheduleHint();
   }
 
+  willSaveOnExit(): boolean {
+    return this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0 &&
+      !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status !== GameStatus.OVER && this.hasProgress() && LocalGameSave.canSaveLocally(GAME_ID);
+  }
+
   hasProgress(): boolean { return this.status !== GameStatus.OVER && this.movesLeft < MAX_MOVES; }
 
   continuationGameId(): string { return GAME_ID; }
 
   /** Capture only game data; exporting never pauses or mutates the source game. */
   exportContinuation(): string {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    const isDaily: boolean = spec !== null || this.dailyChallengeDate.length > 0;
+    if (isDaily) {
+      if (spec === null || !canSafelyContinueDaily(GAME_ID, spec)) {
+        throw new Error(DAILY_CONTINUATION_UNSUPPORTED);
+      }
+    }
     const settledBoard: number[][] = this.pendingPlan !== null ? this.pendingPlan.finalBoard : this.board;
     const settledSpecials: number[][] = this.pendingPlan !== null ? this.pendingPlan.finalSpecials : this.specials;
     const settledScore: number = this.pendingPlan !== null ? this.pendingScoreBase + this.pendingPlan.totalGained : this.score;
@@ -419,13 +455,14 @@ export class Match3ViewModel implements GameLifecycleObserver {
       movesLeft: this.movesLeft,
       status: settledStatus,
       selectedRow: this.selectedRow,
-      selectedCol: this.selectedCol
+      selectedCol: this.selectedCol,
+      dailyChallenge: isDaily ? serializeDailyContinuation(spec, this.rng) : undefined
     };
     return JSON.stringify(state);
   }
 
   /** Validate completely before replacing a running game. Rebuild observed class instances. */
-  importContinuation(payload: string): boolean {
+  importContinuation(payload: string, allowDaily: boolean = true): boolean {
     try {
       if (payload.length > 65536) { return false; }
       const s: Match3ContinuationState = JSON.parse(payload) as Match3ContinuationState;
@@ -435,6 +472,12 @@ export class Match3ViewModel implements GameLifecycleObserver {
           (s.status !== GameStatus.PLAYING && s.status !== GameStatus.PAUSED && s.status !== GameStatus.OVER && s.status !== GameStatus.IDLE) ||
           !V.integer(s.selectedRow, -1) ||
           !V.integer(s.selectedCol, -1)) { return false; }
+      let dailySpec: DailyChallengeSpec | null = null;
+      if (s.dailyChallenge !== undefined) {
+        if (!allowDaily) { return false; }
+        dailySpec = parseDailyContinuation(GAME_ID, s.dailyChallenge);
+        if (dailySpec === null) { return false; }
+      }
       if (!V.matrix(s.board, 8, 8, 0, 5) || s.movesLeft > MAX_MOVES ||
           !V.integer(s.selectedRow, -1, 7) || !V.integer(s.selectedCol, -1, 7) ||
           (s.selectedRow === -1) !== (s.selectedCol === -1)) { return false; }
@@ -455,6 +498,20 @@ export class Match3ViewModel implements GameLifecycleObserver {
       this.status = s.status;
       this.selectedRow = s.selectedRow;
       this.selectedCol = s.selectedCol;
+      if (dailySpec !== null) {
+        this.dailyChallengeSpec = dailySpec;
+        this.dailyChallengeDate = dailySpec.dateKey;
+        this.dailyTargetScore = dailySpec.targetScore;
+        this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(dailySpec.dateKey);
+        const dailyInfo: DailyChallengeContinuation = s.dailyChallenge as DailyChallengeContinuation;
+        this.rng = new SeededRandom(dailyInfo.rngState !== undefined ? dailyInfo.rngState : dailySpec.seed);
+      } else {
+        this.dailyChallengeSpec = null;
+        this.dailyChallengeDate = '';
+        this.dailyTargetScore = 0;
+        this.dailyChallengeCompleted = false;
+        this.rng = this.baseRng;
+      }
       this.confirmExit = false;
       this.resumePending = false;
       this.savedGameRevision = GameDataManager.getSavedGameRevision();

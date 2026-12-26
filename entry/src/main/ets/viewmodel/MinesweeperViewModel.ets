@@ -7,12 +7,24 @@
  * View 只与它交互，不接触 Model 类型。
  */
 import { GameDifficulty, GameStatus } from '../common/GameConstants';
-import { ContinuationValidation as V } from '../common/GameSessionTransfer';
 import { GameDataManager } from '../model/GameData';
 import { GameLifecycleObserver } from '../common/GameLifecycleBus';
 import { MinesweeperRules, RevealResult } from '../model/game/MinesweeperModel';
 import { RandomSource, RealRandom, SeededRandom } from '../model/game/RandomSource';
-import { DailyChallengeSpec } from '../common/DailyChallenge';
+import {
+  canSafelyContinueDaily,
+  DAILY_CONTINUATION_UNSUPPORTED,
+  DailyChallengeContinuation,
+  DailyChallengeSpec,
+  parseDailyContinuation,
+  serializeDailyContinuation
+} from '../common/DailyChallenge';
+import {
+  defaultMinesweeperMineCount,
+  minesweeperBoardSize,
+  MinesweeperValidationResult,
+  validateMinesweeperPayload
+} from '../model/GameSnapshotValidator';
 import { GameSoundEvent, gameSound } from '../common/GameSound';
 import { LocalGameSave } from '../common/LocalGameSave';
 
@@ -23,6 +35,7 @@ interface MinesweeperContinuationState {
   version: number;
   rows?: number;
   cols?: number;
+  mineCount?: number;
   board: number[][];
   revealed: boolean[][];
   flagged: boolean[][];
@@ -33,6 +46,7 @@ interface MinesweeperContinuationState {
   gameResult: boolean;
   timerRunning: boolean;
   minesPlaced: boolean;
+  dailyChallenge?: DailyChallengeContinuation;
 }
 
 @ObservedV2
@@ -45,6 +59,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
   @Trace difficulty: GameDifficulty = GameDataManager.getInitialDifficulty(GAME_ID);
   @Trace rowCount: number = 12;
   @Trace colCount: number = 12;
+  @Trace mineCount: number = 24;
   @Trace elapsed: number = 0;
   @Trace gameResult: boolean = false;
   /** 退出确认弹窗显隐（F2：对局中返回需确认） */
@@ -57,6 +72,8 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   private rules: MinesweeperRules = new MinesweeperRules(12, 12);
   private rng: RandomSource;
+  private baseRng: RandomSource;
+  private dailyChallengeSpec: DailyChallengeSpec | null = null;
   private timer: number = -1;
   private startTime: number = 0;
   private elapsedTimeMs: number = 0;
@@ -67,31 +84,22 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   constructor(rng?: RandomSource) {
     this.rng = rng ?? new RealRandom();
-    this.rowCount = this.rowsFor(this.difficulty);
-    this.colCount = this.colsFor(this.difficulty);
+    this.baseRng = this.rng;
+    this.rowCount = minesweeperBoardSize(this.difficulty);
+    this.colCount = this.rowCount;
+    this.mineCount = defaultMinesweeperMineCount(this.difficulty);
     this.rules = new MinesweeperRules(this.rowCount, this.colCount);
-  }
-
-  private rowsFor(d: GameDifficulty): number {
-    if (d === GameDifficulty.EASY) { return 9; }
-    if (d === GameDifficulty.HARD) { return 16; }
-    return 12;
-  }
-
-  private colsFor(d: GameDifficulty): number {
-    return this.rowsFor(d);
   }
 
   rows(): number { return this.rowCount; }
   cols(): number { return this.colCount; }
 
   getMineCount(): number {
-    if (this.difficulty === GameDifficulty.EASY) { return 10; }
-    if (this.difficulty === GameDifficulty.HARD) { return 45; }
-    return 24;
+    return this.mineCount;
   }
 
   changeDifficulty(d: GameDifficulty): void {
+    if (this.resumePending || this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     GameDataManager.rememberGameDifficulty(GAME_ID, d);
     if (this.difficulty === d) { return; }
     this.difficulty = d;
@@ -99,28 +107,37 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
   }
 
   startDailyChallenge(spec: DailyChallengeSpec): void {
-    this.rng = new SeededRandom(spec.seed);
-    this.difficulty = spec.difficulty;
-    this.dailyChallengeDate = spec.dateKey;
-    this.dailyTargetScore = spec.targetScore;
-    this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    this.dailyChallengeSpec = spec;
     this.newGame(true);
   }
 
-  newGame(keepDaily: boolean = false): void {
+  newGame(keepDaily?: boolean): void {
     gameSound.stop(GAME_ID);
-    if (!keepDaily) {
+    const stayDaily: boolean = keepDaily !== undefined ? keepDaily : this.dailyChallengeSpec !== null;
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (stayDaily && spec !== null) {
+      this.rng = new SeededRandom(spec.seed);
+      this.difficulty = spec.difficulty;
+      this.dailyChallengeDate = spec.dateKey;
+      this.dailyTargetScore = spec.targetScore;
+      this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    } else {
+      this.dailyChallengeSpec = null;
       this.dailyChallengeDate = '';
       this.dailyTargetScore = 0;
       this.dailyChallengeCompleted = false;
+      this.rng = this.baseRng;
     }
     this.confirmExit = false;
     this.resumePending = false;
     this.savedGameRevision = GameDataManager.getSavedGameRevision();
-    if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(GAME_ID, this.savedGameRevision); }
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
+      LocalGameSave.clear(GAME_ID, this.savedGameRevision);
+    }
     GameDataManager.recordGameStarted(GAME_ID);
-    this.rowCount = this.rowsFor(this.difficulty);
-    this.colCount = this.colsFor(this.difficulty);
+    this.rowCount = minesweeperBoardSize(this.difficulty);
+    this.colCount = this.rowCount;
+    this.mineCount = defaultMinesweeperMineCount(this.difficulty);
     this.rules = new MinesweeperRules(this.rowCount, this.colCount);
     this.board = this.rules.emptyBoard();
     this.revealed = this.rules.emptyBool();
@@ -137,7 +154,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   startGame(): void {
     gameSound.stop(GAME_ID);
-    this.newGame(this.dailyChallengeDate.length > 0);
+    this.newGame(this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0);
   }
 
   private stopTimer(): void {
@@ -182,7 +199,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
    */
   onAppHidden(): void {
     gameSound.stop(GAME_ID); this.appVisible = false; this.pauseTimer();
-    if (this.dailyChallengeDate.length === 0) {
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
       LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
         this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
     }
@@ -256,14 +273,22 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
     if (!won) {
       this.revealed = this.rules.revealAllMines(this.board, this.revealed);
     }
-    if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(GAME_ID, this.savedGameRevision); }
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
+      LocalGameSave.clear(GAME_ID, this.savedGameRevision);
+    }
     if (won) {
       // 用时越短得分越高
       const score = Math.max(1, 1000 - this.elapsed * 5);
       GameDataManager.updateHighScore(GAME_ID, score);
-      if (this.dailyChallengeDate.length > 0 && !this.dailyChallengeCompleted) {
+      const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+      if (spec !== null && this.dailyChallengeDate === spec.dateKey &&
+        this.difficulty === spec.difficulty &&
+        this.rowCount === minesweeperBoardSize(spec.difficulty) &&
+        this.colCount === this.rowCount &&
+        this.mineCount === defaultMinesweeperMineCount(spec.difficulty) &&
+        !this.dailyChallengeCompleted) {
         this.dailyChallengeCompleted = true;
-        GameDataManager.recordDailyChallengeCompleted(this.dailyChallengeDate, score);
+        GameDataManager.recordDailyChallengeCompleted(spec.dateKey, score);
         GameDataManager.flushNow();
       }
     }
@@ -280,7 +305,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
 
   dispose(): void {
     this.stopTimer();
-    if (this.dailyChallengeDate.length === 0) {
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
       LocalGameSave.persist(GAME_ID, this.hasProgress(), this.status === GameStatus.OVER,
         this.savedGameRevision, this.resumePending, () => this.exportContinuation(), true);
     }
@@ -291,7 +316,7 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
   offerSavedGame(): boolean {
     const payload: string = GameDataManager.getSavedGame(GAME_ID);
     if (payload.length === 0) { return false; }
-    if (!this.importContinuation(payload) || this.status === GameStatus.OVER) {
+    if (!this.importContinuation(payload, false) || this.status === GameStatus.OVER) {
       LocalGameSave.clear(GAME_ID, GameDataManager.getSavedGameRevision());
       return false;
     }
@@ -306,17 +331,35 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
     if (this.timerRunning && this.status === GameStatus.PLAYING) { this.resumeTimer(); }
   }
 
+  willSaveOnExit(): boolean {
+    return this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0 &&
+      !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status !== GameStatus.OVER && this.hasProgress() && LocalGameSave.canSaveLocally(GAME_ID);
+  }
+
   hasProgress(): boolean { return this.status !== GameStatus.OVER && (this.elapsed > 0 || this.flagCount > 0 || this.revealed.some((row: boolean[]) => row.some((value: boolean) => value))); }
 
   continuationGameId(): string { return GAME_ID; }
 
   /** Capture only game data; exporting never pauses or mutates the source game. */
   exportContinuation(): string {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    const isDaily: boolean = spec !== null || this.dailyChallengeDate.length > 0;
+    if (isDaily) {
+      if (spec === null || !canSafelyContinueDaily(GAME_ID, spec) ||
+        this.difficulty !== spec.difficulty ||
+        this.rowCount !== minesweeperBoardSize(spec.difficulty) ||
+        this.colCount !== this.rowCount ||
+        this.mineCount !== defaultMinesweeperMineCount(spec.difficulty)) {
+        throw new Error(DAILY_CONTINUATION_UNSUPPORTED);
+      }
+    }
 
     const state: MinesweeperContinuationState = {
       version: 1,
       rows: this.rowCount,
       cols: this.colCount,
+      mineCount: this.mineCount,
       board: this.board,
       revealed: this.revealed,
       flagged: this.flagged,
@@ -326,37 +369,23 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
       elapsed: this.timer !== -1 ? Math.floor((this.elapsedTimeMs + Date.now() - this.startTime) / 1000) : this.elapsed,
       gameResult: this.gameResult,
       timerRunning: this.timerRunning,
-      minesPlaced: this.minesPlaced
+      minesPlaced: this.minesPlaced,
+      dailyChallenge: isDaily ? serializeDailyContinuation(spec, this.rng) : undefined
     };
     return JSON.stringify(state);
   }
 
   /** Validate completely before replacing a running game. Rebuild observed class instances. */
-  importContinuation(payload: string): boolean {
+  importContinuation(payload: string, allowDaily: boolean = true): boolean {
+    const checked: MinesweeperValidationResult = validateMinesweeperPayload(payload, allowDaily, false, 65536);
+    if (!checked.valid) { return false; }
     try {
-      if (payload.length > 65536) { return false; }
       const s: MinesweeperContinuationState = JSON.parse(payload) as MinesweeperContinuationState;
-      if (s === null || s.version !== 1 || (s.status !== GameStatus.PLAYING && s.status !== GameStatus.PAUSED && s.status !== GameStatus.OVER && s.status !== GameStatus.IDLE) ||
-          !V.integer(s.flagCount) ||
-          (s.difficulty !== GameDifficulty.EASY && s.difficulty !== GameDifficulty.NORMAL && s.difficulty !== GameDifficulty.HARD) ||
-          !V.integer(s.elapsed) ||
-          typeof s.gameResult !== 'boolean' ||
-          typeof s.timerRunning !== 'boolean' ||
-          typeof s.minesPlaced !== 'boolean') { return false; }
-      let rows: number = 9;
-      let cols: number = 9;
-      if (s.rows !== undefined || s.cols !== undefined) {
-        if (!V.integer(s.rows ?? -1, 9, 16) || !V.integer(s.cols ?? -1, 9, 16)) { return false; }
-        rows = s.rows as number;
-        cols = s.cols as number;
-        if (!((rows === 9 && cols === 9) || (rows === 12 && cols === 12) || (rows === 16 && cols === 16))) { return false; }
-      }
-      const nextRules: MinesweeperRules = new MinesweeperRules(rows, cols);
-      if (!V.matrix(s.board, rows, cols, -1, 8) || !V.boolMatrix(s.revealed, rows, cols) || !V.boolMatrix(s.flagged, rows, cols) ||
-          s.flagCount !== nextRules.countFlags(s.flagged)) { return false; }
+      const nextRules: MinesweeperRules = new MinesweeperRules(checked.rows, checked.cols);
       this.stopTimer();
-      this.rowCount = rows;
-      this.colCount = cols;
+      this.rowCount = checked.rows;
+      this.colCount = checked.cols;
+      this.mineCount = checked.mineCount;
       this.rules = nextRules;
       this.board = s.board;
       this.revealed = s.revealed;
@@ -364,6 +393,21 @@ export class MinesweeperViewModel implements GameLifecycleObserver {
       this.status = s.status;
       this.flagCount = s.flagCount;
       this.difficulty = s.difficulty;
+      const dailySpec: DailyChallengeSpec | null = checked.dailySpec;
+      if (dailySpec !== null) {
+        this.dailyChallengeSpec = dailySpec;
+        this.dailyChallengeDate = dailySpec.dateKey;
+        this.dailyTargetScore = dailySpec.targetScore;
+        this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(dailySpec.dateKey);
+        const dailyInfo: DailyChallengeContinuation = s.dailyChallenge as DailyChallengeContinuation;
+        this.rng = new SeededRandom(dailyInfo.rngState !== undefined ? dailyInfo.rngState : dailySpec.seed);
+      } else {
+        this.dailyChallengeSpec = null;
+        this.dailyChallengeDate = '';
+        this.dailyTargetScore = 0;
+        this.dailyChallengeCompleted = false;
+        this.rng = this.baseRng;
+      }
       this.elapsed = s.elapsed;
       this.elapsedTimeMs = s.elapsed * 1000;
       this.gameResult = s.gameResult;

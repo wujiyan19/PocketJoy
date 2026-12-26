@@ -17,6 +17,7 @@ export struct GameSettingsPanel {
   @Param gameTitle: Resource | string = '';
   @Param difficulty: GameDifficulty = GameDifficulty.NORMAL;
   @Param showDifficulty: boolean = true;
+  @Param dailyChallengeLocked: boolean = false;
   @Param showPause: boolean = true;
   @Param isPaused: boolean = false;
   @Param enableNewGame: boolean = false;
@@ -122,17 +123,29 @@ export struct GameSettingsPanel {
               this.gameId === 'spider' ? $r('app.string.mode_spider_rules') : $r('app.string.game_settings_difficulty')).fontFamily(FontTokens.family)
               .fontSize(FontTokens.sizeBodyLarge).fontWeight(FontTokens.weightMedium)
               .fontColor(SemanticColors.textPrimary)
-            Row({ space: SpacingTokens.sm }) {
-              SettingsChoice({ label: this.difficultyLabel(GameDifficulty.EASY), selected: this.difficulty === GameDifficulty.EASY,
-                onChoose: () => { this.chooseDifficulty(GameDifficulty.EASY); } })
-              SettingsChoice({ label: this.difficultyLabel(GameDifficulty.NORMAL), selected: this.difficulty === GameDifficulty.NORMAL,
-                onChoose: () => { this.chooseDifficulty(GameDifficulty.NORMAL); } })
-              SettingsChoice({ label: this.difficultyLabel(GameDifficulty.HARD), selected: this.difficulty === GameDifficulty.HARD,
-                onChoose: () => { this.chooseDifficulty(GameDifficulty.HARD); } })
-            }.width('100%')
-            Text($r('app.string.game_settings_difficulty_desc')).fontFamily(FontTokens.family)
-              .fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary)
-              .width('100%')
+            if (this.dailyChallengeLocked) {
+              Text(this.difficultyLabel(this.difficulty)).fontFamily(FontTokens.family)
+                .fontSize(FontTokens.sizeBody).fontWeight(FontTokens.weightMedium)
+                .fontColor(SemanticColors.primary)
+                .padding({ left: SpacingTokens.md, right: SpacingTokens.md, top: SpacingTokens.xs, bottom: SpacingTokens.xs })
+                .backgroundColor(SemanticColors.selectionSurface).borderRadius(RadiusTokens.full)
+                .id('game-settings-difficulty-locked')
+              Text($r('app.string.daily_challenge_rules_locked')).fontFamily(FontTokens.family)
+                .fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary)
+                .width('100%')
+            } else {
+              Row({ space: SpacingTokens.sm }) {
+                SettingsChoice({ label: this.difficultyLabel(GameDifficulty.EASY), selected: this.difficulty === GameDifficulty.EASY,
+                  onChoose: () => { this.chooseDifficulty(GameDifficulty.EASY); } })
+                SettingsChoice({ label: this.difficultyLabel(GameDifficulty.NORMAL), selected: this.difficulty === GameDifficulty.NORMAL,
+                  onChoose: () => { this.chooseDifficulty(GameDifficulty.NORMAL); } })
+                SettingsChoice({ label: this.difficultyLabel(GameDifficulty.HARD), selected: this.difficulty === GameDifficulty.HARD,
+                  onChoose: () => { this.chooseDifficulty(GameDifficulty.HARD); } })
+              }.width('100%')
+              Text($r('app.string.game_settings_difficulty_desc')).fontFamily(FontTokens.family)
+                .fontSize(FontTokens.sizeBody).fontColor(SemanticColors.textSecondary)
+                .width('100%')
+            }
           }.alignItems(HorizontalAlign.Start).width('100%').padding(SpacingTokens.base)
             .backgroundColor(SemanticColors.surface).borderRadius(RadiusTokens.lg)
         }
@@ -144,7 +157,7 @@ export struct GameSettingsPanel {
           this.confirmAction($r('app.string.header_restart'), $r('app.string.game_settings_restart_confirm'),
             $r('app.string.header_restart'), () => { this.onRestart(); });
         })
-        if (this.enableNewGame) {
+        if (this.enableNewGame && !this.dailyChallengeLocked) {
           this.ActionRow($r('app.string.header_new_game'), '', $r('sys.symbol.plus'), () => {
             this.confirmAction($r('app.string.header_new_game'), $r('app.string.game_settings_new_game_confirm'),
               $r('app.string.header_new_game'), () => { this.onNewGame(); });

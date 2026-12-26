@@ -1,11 +1,11 @@
 import { PageDestination } from '../../components/PageDestination';
 import { common } from '@kit.AbilityKit';
-import { fileIo, picker } from '@kit.CoreFileKit';
-import { util } from '@kit.ArkTS';
+import { picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SemanticColors, FontTokens, SpacingTokens, RadiusTokens } from '../../common/DesignTokens';
 import { GameDifficulty, getDifficultyLabel } from '../../common/GameConstants';
-import { BackupImportResult, GameDataManager } from '../../model/GameData';
+import { BackupImportResult, GameDataManager, MAX_BACKUP_JSON_LENGTH, utf8ByteLength } from '../../model/GameData';
+import { BackupFileIo, BackupFileReadResult, BackupFileWriteResult } from '../../common/BackupFileIo';
 import { AppTheme } from '../../common/AppTheme';
 import { AppInfo } from '../../common/AppInfo';
 import { Haptics } from '../../common/Haptics';
@@ -38,23 +38,24 @@ export struct SettingsPage {
 
   async exportBackupToFile(): Promise<void> {
     try {
-      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const json: string = GameDataManager.exportBackupJson(true);
+      if (utf8ByteLength(json) > MAX_BACKUP_JSON_LENGTH) {
+        this.showMessage($r('app.string.settings_backup_export_too_large'));
+        return;
+      }
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const options: picker.DocumentSaveOptions = new picker.DocumentSaveOptions();
       options.newFileNames = ['pocketjoy-backup.json'];
       options.fileSuffixChoices = ['.json'];
       const docPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(context);
       const uris: string[] = await docPicker.save(options);
       if (uris.length === 0) { return; }
-      const encoder: util.TextEncoder = new util.TextEncoder();
-      const bytes: Uint8Array = encoder.encodeInto(json);
-      const file: fileIo.File = fileIo.openSync(uris[0],
-        fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
-      try {
-        const sliced: ArrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-        fileIo.writeSync(file.fd, sliced);
-      } finally {
-        fileIo.closeSync(file.fd);
+      const writeRes: BackupFileWriteResult = BackupFileIo.writeBackupFile(uris[0], json, MAX_BACKUP_JSON_LENGTH);
+      if (!writeRes.ok) {
+        this.showMessage(writeRes.errorCode === 'too_large'
+          ? $r('app.string.settings_backup_export_too_large')
+          : $r('app.string.settings_backup_export_failed'));
+        return;
       }
       this.showMessage($r('app.string.settings_backup_export_done'));
     } catch (e) {
@@ -72,22 +73,12 @@ export struct SettingsPage {
       const docPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(context);
       const uris: string[] = await docPicker.select(options);
       if (uris.length === 0) { return; }
-      const file: fileIo.File = fileIo.openSync(uris[0], fileIo.OpenMode.READ_ONLY);
-      let text: string = '';
-      try {
-        const stat: fileIo.Stat = fileIo.statSync(file.fd);
-        if (stat.size <= 0 || stat.size > 524288) {
-          this.showMessage($r('app.string.settings_backup_import_invalid'));
-          return;
-        }
-        const buf: ArrayBuffer = new ArrayBuffer(stat.size);
-        fileIo.readSync(file.fd, buf);
-        const decoder: util.TextDecoder = util.TextDecoder.create('utf-8');
-        text = decoder.decodeToString(new Uint8Array(buf));
-      } finally {
-        fileIo.closeSync(file.fd);
+      const readRes: BackupFileReadResult = BackupFileIo.readBackupFile(uris[0], MAX_BACKUP_JSON_LENGTH);
+      if (!readRes.ok) {
+        this.showMessage($r('app.string.settings_backup_import_invalid'));
+        return;
       }
-      this.confirmImportBackup(text);
+      this.confirmImportBackup(readRes.content);
     } catch (e) {
       hilog.error(0x0000, 'LittleGames', 'Failed to import backup file');
       this.showMessage($r('app.string.settings_backup_import_invalid'));
@@ -109,7 +100,9 @@ export struct SettingsPage {
   applyBackupImport(raw: string): void {
     const res: BackupImportResult = GameDataManager.importBackupJson(raw);
     if (!res.ok) {
-      this.showMessage($r('app.string.settings_backup_import_invalid'));
+      this.showMessage(res.errorCode === 'storage_error' || res.errorCode === 'storage_unavailable'
+        ? $r('app.string.settings_backup_import_storage_failed')
+        : $r('app.string.settings_backup_import_invalid'));
       return;
     }
     this.themeMode = GameDataManager.getThemeMode();

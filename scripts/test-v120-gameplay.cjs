@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { fixture } = require('./test-performance.cjs');
 const { shortestRoute } = require('./test-sokoban-levels.cjs');
+const root = path.resolve(__dirname, '..');
 
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
@@ -49,9 +52,83 @@ test('Minesweeper supports 9x9/10, 12x12/24, 16x16/45 sizes, safe first click, a
   assert.equal(receiver.cols(), 9);
   assert.equal(receiver.board.length, 9);
   legacy.dispose(); receiver.dispose();
+
+  // Real v1.1.1 9x9 snapshots keep legacy 8/10/14 mine counts after first tap, across backup/re-export, and new game uses new rules.
+  const legacyFixtures = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/v111-legacy-minesweeper.json'), 'utf8'));
+  for (const [diff, legacyMines, newSize, newMines] of [['easy', 8, 9, 10], ['normal', 10, 12, 24], ['hard', 14, 16, 45]]) {
+    const sample = JSON.stringify(legacyFixtures[diff]);
+    const vm = f.vm('MinesweeperViewModel', f.rng(11));
+    assert.equal(vm.importContinuation(sample), true, diff + ' legacy after first tap');
+    assert.equal(vm.rows(), 9);
+    assert.equal(vm.cols(), 9);
+    assert.equal(vm.getMineCount(), legacyMines);
+    assert.equal(vm.board.flat().filter(n => n === -1).length, legacyMines);
+    const reexported = vm.exportContinuation();
+    const vm2 = f.vm('MinesweeperViewModel', f.rng(22));
+    assert.equal(vm2.importContinuation(reexported), true, diff + ' re-exported legacy');
+    assert.equal(vm2.getMineCount(), legacyMines);
+    f.data().setSavedGame('minesweeper', sample);
+    const backupAfterTap = f.data().exportBackupJson(true);
+    const restoreAfterTap = fixture(); restoreAfterTap.data().init({});
+    assert.equal(restoreAfterTap.data().importBackupJson(backupAfterTap).ok, true, diff + ' legacy backup import');
+    const rebootAfterTap = fixture(Object.fromEntries(restoreAfterTap.values)); rebootAfterTap.data().init({});
+    const vmBackup = rebootAfterTap.vm('MinesweeperViewModel', f.rng(55));
+    assert.equal(vmBackup.offerSavedGame(), true, diff + ' legacy backup resume');
+    assert.equal(vmBackup.rows(), 9);
+    assert.equal(vmBackup.getMineCount(), legacyMines);
+    assert.equal(vmBackup.board.flat().filter(n => n === -1).length, legacyMines);
+    vmBackup.dispose();
+    vm2.startGame();
+    assert.equal(vm2.rows(), newSize);
+    assert.equal(vm2.cols(), newSize);
+    assert.equal(vm2.getMineCount(), newMines);
+    vm2.reveal(4, 4);
+    assert.equal(vm2.board.flat().filter(n => n === -1).length, newMines);
+    vm.dispose(); vm2.dispose();
+
+    // Legacy 9x9 snapshot BEFORE first click (no rows/cols/mineCount, minesPlaced:false)
+    const preTap = {
+      version: 1,
+      board: Array.from({ length: 9 }, () => Array(9).fill(0)),
+      revealed: Array.from({ length: 9 }, () => Array(9).fill(false)),
+      flagged: Array.from({ length: 9 }, () => Array(9).fill(false)),
+      status: 'playing',
+      flagCount: 0,
+      difficulty: diff,
+      elapsed: 0,
+      gameResult: false,
+      timerRunning: false,
+      minesPlaced: false
+    };
+    const preTapRaw = JSON.stringify(preTap);
+    const p1 = f.vm('MinesweeperViewModel', f.rng(33));
+    assert.equal(p1.importContinuation(preTapRaw), true, diff + ' legacy pre-tap');
+    assert.equal(p1.rows(), 9);
+    assert.equal(p1.getMineCount(), legacyMines);
+    const p1Export = p1.exportContinuation();
+    const p2 = f.vm('MinesweeperViewModel', f.rng(44));
+    assert.equal(p2.importContinuation(p1Export), true, diff + ' re-exported legacy pre-tap');
+    assert.equal(p2.rows(), 9);
+    assert.equal(p2.getMineCount(), legacyMines);
+    p2.reveal(4, 4);
+    assert.equal(p2.board.flat().filter(n => n === -1).length, legacyMines);
+    f.data().setSavedGame('minesweeper', preTapRaw);
+    const backupPreTap = f.data().exportBackupJson(true);
+    const restorePreTap = fixture(); restorePreTap.data().init({});
+    assert.equal(restorePreTap.data().importBackupJson(backupPreTap).ok, true, diff + ' legacy pre-tap backup import');
+    const rebootPreTap = fixture(Object.fromEntries(restorePreTap.values)); rebootPreTap.data().init({});
+    const pBackup = rebootPreTap.vm('MinesweeperViewModel', f.rng(66));
+    assert.equal(pBackup.offerSavedGame(), true, diff + ' legacy pre-tap backup resume');
+    assert.equal(pBackup.rows(), 9);
+    assert.equal(pBackup.getMineCount(), legacyMines);
+    pBackup.continueSavedGame();
+    pBackup.reveal(4, 4);
+    assert.equal(pBackup.board.flat().filter(n => n === -1).length, legacyMines);
+    p1.dispose(); p2.dispose(); pBackup.dispose();
+  }
 });
 
-test('Minesweeper rejects mismatched board dimensions in continuation', () => {
+test('Minesweeper rejects mismatched board dimensions or mine counts in continuation', () => {
   const f = fixture(); f.data().init({});
   const vm = f.vm('MinesweeperViewModel', f.rng(7));
   vm.difficulty = 'normal';
@@ -60,6 +137,13 @@ test('Minesweeper rejects mismatched board dimensions in continuation', () => {
   bad.rows = 10;
   bad.cols = 10;
   assert.equal(vm.importContinuation(JSON.stringify(bad)), false);
+  const badMines = JSON.parse(vm.exportContinuation());
+  badMines.mineCount = 8;
+  assert.equal(vm.importContinuation(JSON.stringify(badMines)), false);
+  vm.reveal(4, 4);
+  const badCountMatch = JSON.parse(vm.exportContinuation());
+  badCountMatch.minesPlaced = false;
+  assert.equal(vm.importContinuation(JSON.stringify(badCountMatch)), false);
   vm.dispose();
 });
 

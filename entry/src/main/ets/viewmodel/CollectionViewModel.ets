@@ -287,6 +287,11 @@ export class CollectionViewModel implements GameLifecycleObserver {
     this.startElapsed();
   }
 
+  willSaveOnExit(): boolean {
+    return !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.state.outcome === 0 && this.hasProgress() && LocalGameSave.canSaveLocally(this.id);
+  }
+
   hasProgress(): boolean { return this.state.outcome === 0 && (!this.initialState || !sameCollectionState(this.state, this.initialState)); }
 
   continuationGameId(): string { return this.id; }

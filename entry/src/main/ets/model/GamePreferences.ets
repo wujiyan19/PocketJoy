@@ -5,6 +5,16 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const FLUSH_DELAY_MS: number = 200;
 
+export class PrefEntry {
+  key: string;
+  value: string;
+
+  constructor(key: string, value: string) {
+    this.key = key;
+    this.value = value;
+  }
+}
+
 /** The owner supplies its current snapshot. This class owns only Preferences I/O. */
 export class GamePreferences {
   private store: preferences.Preferences | null = null;
@@ -16,6 +26,10 @@ export class GamePreferences {
   private writeSnapshot: () => void;
 
   constructor(writeSnapshot: () => void) { this.writeSnapshot = writeSnapshot; }
+
+  isReady(): boolean {
+    return this.store !== null;
+  }
 
   open(context: Context, name: string): boolean {
     this.unreadKeys.clear();
@@ -55,6 +69,57 @@ export class GamePreferences {
     return true;
   }
 
+  /** Write and synchronously flush a complete batch; roll back prior values on any failure. */
+  commitBatch(entries: PrefEntry[]): boolean {
+    if (!this.store) { return false; }
+    const wasDirty: boolean = this.dirty;
+    if (this.timer !== -1) { clearTimeout(this.timer); this.timer = -1; }
+    const backup: PrefEntry[] = [];
+    for (let i: number = 0; i < entries.length; i++) {
+      const key: string = entries[i].key;
+      try {
+        const previous = this.store.getSync(key, '');
+        backup.push(new PrefEntry(key, typeof previous === 'string' ? previous : ''));
+      } catch (e) {
+        if (wasDirty) { this.dirty = true; this.schedule(); }
+        hilog.error(0x0000, 'LittleGames', 'Failed to backup preferences key %{public}s before commit', key);
+        return false;
+      }
+    }
+    const writtenPrev: PrefEntry[] = [];
+    try {
+      for (let i: number = 0; i < entries.length; i++) {
+        this.store.putSync(entries[i].key, entries[i].value);
+        writtenPrev.push(backup[i]);
+      }
+      this.store.flushSync();
+    } catch (e) {
+      hilog.error(0x0000, 'LittleGames', 'Batch commit failed; rolling back preferences');
+      for (let i: number = writtenPrev.length - 1; i >= 0; i--) {
+        try {
+          this.store.putSync(writtenPrev[i].key, writtenPrev[i].value);
+        } catch (rollbackErr) {
+          hilog.error(0x0000, 'LittleGames', 'Failed to roll back preferences key %{public}s', writtenPrev[i].key);
+        }
+      }
+      if (writtenPrev.length > 0) {
+        try {
+          this.store.flushSync();
+        } catch (rollbackFlushErr) {
+          hilog.error(0x0000, 'LittleGames', 'Failed to flush rolled back preferences');
+        }
+      }
+      if (wasDirty) { this.dirty = true; this.schedule(); }
+      return false;
+    }
+    for (let i: number = 0; i < entries.length; i++) {
+      this.unreadKeys.delete(entries[i].key);
+    }
+    this.writeFailed = false;
+    this.dirty = false;
+    return true;
+  }
+
   /** An explicit reset may replace a value we could not read at startup. */
   allowOverwrite(key: string): void { this.unreadKeys.delete(key); }
 
@@ -68,14 +133,15 @@ export class GamePreferences {
     }, FLUSH_DELAY_MS);
   }
 
-  flushNow(changed: boolean = false): void {
+  flushNow(changed: boolean = false): boolean {
     if (changed) { this.dirty = true; }
     if (this.timer !== -1) { clearTimeout(this.timer); this.timer = -1; }
-    this.persist(true);
+    return this.persist(true);
   }
 
-  private persist(sync: boolean): void {
-    if (!this.store || (!this.dirty && (!sync || this.pendingFlushes === 0))) { return; }
+  private persist(sync: boolean): boolean {
+    if (!this.store) { return false; }
+    if (!this.dirty && (!sync || this.pendingFlushes === 0)) { return true; }
     try {
       if (this.dirty) {
         this.writeFailed = false;
@@ -84,6 +150,7 @@ export class GamePreferences {
       }
       if (sync) {
         this.store.flushSync();
+        return !this.writeFailed;
       } else {
         const flush = this.store.flush();
         this.pendingFlushes++;
@@ -92,10 +159,12 @@ export class GamePreferences {
           this.dirty = true;
           hilog.error(0x0000, 'LittleGames', 'Failed to flush preferences: %{public}d', err.code);
         });
+        return !this.writeFailed;
       }
     } catch (e) {
       this.dirty = true;
       hilog.error(0x0000, 'LittleGames', 'Failed to persist game data');
+      return false;
     }
   }
 }

@@ -250,6 +250,11 @@ export class MemoryCardViewModel implements GameLifecycleObserver {
     }
   }
 
+  willSaveOnExit(): boolean {
+    return !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.status !== GameStatus.OVER && this.hasProgress() && LocalGameSave.canSaveLocally(GAME_ID);
+  }
+
   hasProgress(): boolean { return this.status !== GameStatus.OVER && (this.attempts > 0 || this.flippedIdxs.length > 0 || this.matchedCount > 0); }
 
   continuationGameId(): string { return GAME_ID; }

@@ -16,6 +16,7 @@ import { GameModePicker } from '../../components/GameModePicker';
 import { SettingsChoice } from '../../components/SettingsChoice';
 import { CollectionMathBoard } from './CollectionMathBoard';
 import { widgetLaunch } from '../../widgets/WidgetLaunch';
+import { LocalGameSave } from '../../common/LocalGameSave';
 
 @ComponentV2
 export struct CollectionPage {
@@ -271,7 +272,7 @@ export struct CollectionPage {
       }
       if (this.vm.confirmExit) {
         ExitConfirmDialog({
-          description: $r('app.string.save_exit_desc'),
+          description: LocalGameSave.exitDescription(this.gameId, false, this.vm.willSaveOnExit()),
           onConfirm: () => { this.pathStack.pop(); },
           onCancel: () => { this.vm.dismissExitConfirm(); }
         })

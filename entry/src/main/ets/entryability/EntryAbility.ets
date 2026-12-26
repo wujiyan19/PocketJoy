@@ -44,7 +44,9 @@ export default class EntryAbility extends UIAbility {
       GameDataManager.flushNow();
       return AbilityConstant.OnContinueResult.AGREE;
     } catch (e) {
-      hilog.warn(0x0000, 'LittleGames', 'Continuation rejected: game or page is not ready');
+      const reason: string = e instanceof Error ? e.message : '';
+      hilog.warn(0x0000, 'LittleGames', 'Continuation rejected: %{public}s', reason.length > 0 ? reason : 'game or page is not ready');
+      AppContinuation.reportReject(reason);
       return AbilityConstant.OnContinueResult.REJECT;
     }
   }

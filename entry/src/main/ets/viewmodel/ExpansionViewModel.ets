@@ -16,9 +16,22 @@ import { GameSoundEvent, gameSound } from '../common/GameSound';
 import { LocalGameSave } from '../common/LocalGameSave';
 import { modesForGame, hasDifficultyRules } from '../common/GameModes';
 import { SeededRandom } from '../model/game/RandomSource';
-import { DailyChallengeSpec } from '../common/DailyChallenge';
+import {
+  canSafelyContinueDaily,
+  DAILY_CONTINUATION_UNSUPPORTED,
+  DailyChallengeContinuation,
+  DailyChallengeSpec,
+  parseDailyContinuation,
+  serializeDailyContinuation
+} from '../common/DailyChallenge';
 
-interface ExpansionSnapshot { version: number; state: ExpansionState; recorded: boolean; paused: boolean; }
+interface ExpansionSnapshot {
+  version: number;
+  state: ExpansionState;
+  recorded: boolean;
+  paused: boolean;
+  dailyChallenge?: DailyChallengeContinuation;
+}
 
 @ObservedV2
 export class ExpansionViewModel implements GameLifecycleObserver {
@@ -67,6 +80,7 @@ export class ExpansionViewModel implements GameLifecycleObserver {
   private initialState: ExpansionState | null = null;
   private recorded: boolean = false;
   private savedGameRevision: number = GameDataManager.getSavedGameRevision();
+  private dailyChallengeSpec: DailyChallengeSpec | null = null;
   private visible: boolean = true;
   private accumulator: number = 0;
   private tone: (note: number) => void = (note: number): void => {};
@@ -159,23 +173,24 @@ export class ExpansionViewModel implements GameLifecycleObserver {
     }
   }
   selectSokobanLevel(level: number): void {
+    if (this.resumePending || this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     if (this.id !== 'sokoban' || !Number.isInteger(level) || level < 0 || level > this.sokobanUnlocked() || level === this.sokobanLevel) { return; }
     this.sokobanLevel = level;
     GameDataManager.setTextSetting('sokobanMode', level === 0 ? 'random' : 'campaign');
     this.startGame();
   }
   changeMode(mode: string): void {
+    if (this.resumePending || this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     if (!modesForGame(this.id).includes(mode) || mode === this.modeId) { return; }
     this.modeId = mode; GameDataManager.setTextSetting('mode_' + this.id, mode); this.startGame();
   }
   setToneCallbacks(play: (note: number) => void, stop: () => void): void { this.tone = play; this.toneStop = stop; this.toneSerial = 0; }
   startDailyChallenge(spec: DailyChallengeSpec): void {
+    this.dailyChallengeSpec = spec;
     this.id = spec.gameId;
     this.modeId = spec.gameId;
     this.difficulty = spec.difficulty;
     this.sokobanLevel = 0;
-    this.model = new ExpansionModel(new SeededRandom(spec.seed));
-    this.model.deferComputerTurns = true;
     this.dailyChallengeDate = spec.dateKey;
     this.dailyTargetScore = spec.targetScore;
     this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
@@ -193,6 +208,10 @@ export class ExpansionViewModel implements GameLifecycleObserver {
   }
 
   async startGameAsync(): Promise<void> {
+    if (this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) {
+      this.startGame(true);
+      return;
+    }
     if (this.modeId !== 'screwout' || this.difficulty !== GameDifficulty.HARD || this.sokobanLevel > 0) {
       this.startGame();
       return;
@@ -225,21 +244,36 @@ export class ExpansionViewModel implements GameLifecycleObserver {
     }
   }
 
-  startGame(keepDaily: boolean = false): void {
-    GameLifecycleBus.selectSoundMode(this, this.modeId);
-    this.cancelGeneration();
-    if (!keepDaily) {
+  startGame(keepDaily?: boolean): void {
+    const stayDaily: boolean = keepDaily !== undefined ? keepDaily : this.dailyChallengeSpec !== null;
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    if (stayDaily && spec !== null) {
+      this.id = spec.gameId;
+      this.modeId = spec.gameId;
+      this.difficulty = spec.difficulty;
+      this.sokobanLevel = 0;
+      this.model = new ExpansionModel(new SeededRandom(spec.seed));
+      this.model.deferComputerTurns = true;
+      this.dailyChallengeDate = spec.dateKey;
+      this.dailyTargetScore = spec.targetScore;
+      this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(spec.dateKey);
+    } else {
+      this.dailyChallengeSpec = null;
       this.dailyChallengeDate = '';
       this.dailyTargetScore = 0;
       this.dailyChallengeCompleted = false;
     }
+    GameLifecycleBus.selectSoundMode(this, this.modeId);
+    this.cancelGeneration();
     this.resetChessAnimation();
     this.chessLastFrom = -1;
     this.chessLastTo = -1;
     this.chessInCheck = false;
     this.stop(); this.paused = false; this.confirmExit = false; this.resumePending = false; this.recorded = false; this.dragging = false;
     this.savedGameRevision = GameDataManager.getSavedGameRevision();
-    if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(this.id, this.savedGameRevision); }
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
+      LocalGameSave.clear(this.id, this.savedGameRevision);
+    }
     this.feedbackKind = 0; this.feedbackGain = 0; this.feedbackSerial++;
     const level: number = this.difficulty === GameDifficulty.EASY ? 0 : this.difficulty === GameDifficulty.HARD ? 2 : 1;
     this.effectsEnabled = this.visible && !this.confirmExit;
@@ -255,6 +289,7 @@ export class ExpansionViewModel implements GameLifecycleObserver {
     this.initialState = this.state;
   }
   changeDifficulty(d: GameDifficulty): void {
+    if (this.resumePending || this.dailyChallengeSpec !== null || this.dailyChallengeDate.length > 0) { return; }
     if (d === this.difficulty || this.sokobanLevel > 0) { return; } this.difficulty = d;
     GameDataManager.rememberGameDifficulty(this.id, d); this.startGame();
   }
@@ -325,13 +360,19 @@ export class ExpansionViewModel implements GameLifecycleObserver {
       this.modeHighScore = GameDataManager.getModeScore(recordId, hasDifficultyRules(this.modeId) ? this.difficulty : 'standard');
     }
     if (this.state.outcome !== 0) {
-      if (this.dailyChallengeDate.length > 0 && !this.dailyChallengeCompleted && this.state.outcome === 1) {
+      const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+      if (spec !== null && this.dailyChallengeDate === spec.dateKey &&
+        this.id === spec.gameId && this.sokobanLevel === 0 &&
+        this.difficulty === spec.difficulty &&
+        !this.dailyChallengeCompleted && this.state.outcome === 1) {
         this.dailyChallengeCompleted = true;
-        GameDataManager.recordDailyChallengeCompleted(this.dailyChallengeDate, this.state.score);
+        GameDataManager.recordDailyChallengeCompleted(spec.dateKey, this.state.score);
         GameDataManager.flushNow();
       }
       this.effectsEnabled = false;
-      if (this.dailyChallengeDate.length === 0) { LocalGameSave.clear(this.id, this.savedGameRevision); }
+      if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
+        LocalGameSave.clear(this.id, this.savedGameRevision);
+      }
     }
     this.refreshComputerTurn();
   }
@@ -440,7 +481,7 @@ export class ExpansionViewModel implements GameLifecycleObserver {
     gameSound.stop(this.modeId);
     this.resetChessAnimation();
     this.visible = false; this.effectsEnabled = false; this.setDragging(false); this.stop();
-    if (this.dailyChallengeDate.length === 0) {
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
       LocalGameSave.persist(this.id, this.hasProgress(), this.state.outcome !== 0, this.savedGameRevision,
         this.resumePending, () => this.exportContinuation(), true);
     }
@@ -455,7 +496,7 @@ export class ExpansionViewModel implements GameLifecycleObserver {
   dismissExitConfirm(): void { this.confirmExit = false; this.effectsEnabled = !this.blocked() && this.state.outcome === 0; this.run(); this.refreshComputerTurn(); }
   dispose(): void {
     this.cancelGeneration();
-    if (this.dailyChallengeDate.length === 0) {
+    if (this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0) {
       LocalGameSave.persist(this.id, this.hasProgress(), this.state.outcome !== 0, this.savedGameRevision,
         this.resumePending, () => this.exportContinuation(), true);
     }
@@ -468,7 +509,7 @@ export class ExpansionViewModel implements GameLifecycleObserver {
     if (!LocalGameSave.canSaveLocally(this.id)) { return false; }
     const payload: string = GameDataManager.getSavedGame(this.id);
     if (payload.length === 0) { return false; }
-    if (!this.importContinuation(payload) || this.state.outcome !== 0) {
+    if (!this.importContinuation(payload, false) || this.state.outcome !== 0) {
       LocalGameSave.clear(this.id, GameDataManager.getSavedGameRevision());
       return false;
     }
@@ -483,6 +524,12 @@ export class ExpansionViewModel implements GameLifecycleObserver {
     this.effectsEnabled = !this.blocked() && this.state.outcome === 0;
     this.run();
     this.refreshComputerTurn();
+  }
+
+  willSaveOnExit(): boolean {
+    return this.dailyChallengeSpec === null && this.dailyChallengeDate.length === 0 &&
+      !this.resumePending && this.savedGameRevision === GameDataManager.getSavedGameRevision() &&
+      this.state.outcome === 0 && this.hasProgress() && LocalGameSave.canSaveLocally(this.id);
   }
 
   hasProgress(): boolean {
@@ -546,11 +593,26 @@ export class ExpansionViewModel implements GameLifecycleObserver {
 
   continuationGameId(): string { return this.id; }
   exportContinuation(): string {
+    const spec: DailyChallengeSpec | null = this.dailyChallengeSpec;
+    const isDaily: boolean = spec !== null || this.dailyChallengeDate.length > 0;
+    if (isDaily) {
+      if (this.id !== 'sokoban' || this.modeId !== 'sokoban' || this.sokobanLevel !== 0 ||
+        this.model.state.sokobanLevel !== undefined || spec === null ||
+        !canSafelyContinueDaily('sokoban', spec) || this.difficulty !== spec.difficulty) {
+        throw new Error(DAILY_CONTINUATION_UNSUPPORTED);
+      }
+    }
     // Use the live model, including the physics steps since the last rendered frame.
-    const snapshot: ExpansionSnapshot = { version: 1, state: this.model.state, recorded: this.recorded, paused: this.paused };
+    const snapshot: ExpansionSnapshot = {
+      version: 1,
+      state: this.model.state,
+      recorded: this.recorded,
+      paused: this.paused,
+      dailyChallenge: isDaily ? serializeDailyContinuation(spec) : undefined
+    };
     return JSON.stringify(snapshot);
   }
-  importContinuation(payload: string): boolean {
+  importContinuation(payload: string, allowDaily: boolean = true): boolean {
     try {
       if (payload.length > 65536) { return false; }
       const snapshot: ExpansionSnapshot = JSON.parse(payload) as ExpansionSnapshot;
@@ -558,10 +620,33 @@ export class ExpansionViewModel implements GameLifecycleObserver {
       if (snapshot.state === null || !modesForGame(this.id).includes(snapshot.state.id)) { return false; }
       const expected: ExpansionModel = new ExpansionModel(); expected.start(snapshot.state.id, 1);
       if (!expected.valid(snapshot.state)) { return false; }
+      let dailySpec: DailyChallengeSpec | null = null;
+      if (snapshot.dailyChallenge !== undefined) {
+        if (!allowDaily || this.id !== 'sokoban' || snapshot.state.id !== 'sokoban' ||
+          snapshot.state.sokobanLevel !== undefined) {
+          return false;
+        }
+        const stateDiff: GameDifficulty = snapshot.state.level === 0
+          ? GameDifficulty.EASY
+          : snapshot.state.level === 2 ? GameDifficulty.HARD : GameDifficulty.NORMAL;
+        dailySpec = parseDailyContinuation('sokoban', snapshot.dailyChallenge, stateDiff);
+        if (dailySpec === null) { return false; }
+      }
       this.modeId = snapshot.state.id;
       GameLifecycleBus.selectSoundMode(this, this.modeId);
       this.cancelGeneration();
       this.stop(); this.model.restore(snapshot.state); this.recorded = snapshot.recorded || snapshot.state.outcome !== 0;
+      if (dailySpec !== null) {
+        this.dailyChallengeSpec = dailySpec;
+        this.dailyChallengeDate = dailySpec.dateKey;
+        this.dailyTargetScore = dailySpec.targetScore;
+        this.dailyChallengeCompleted = GameDataManager.isDailyChallengeCompleted(dailySpec.dateKey);
+      } else {
+        this.dailyChallengeSpec = null;
+        this.dailyChallengeDate = '';
+        this.dailyTargetScore = 0;
+        this.dailyChallengeCompleted = false;
+      }
       this.chessPlayAsBlack = CHESS_IDS.includes(this.modeId) && this.model.state.variant === 1;
       this.sokobanLevel = this.id === 'sokoban' ? this.model.state.sokobanLevel ?? 0 : 0;
       if (this.sokobanLevel > 0 && snapshot.state.sokobanLevel !== undefined && snapshot.state.outcome === 1 && this.model.state.outcome === 0) {

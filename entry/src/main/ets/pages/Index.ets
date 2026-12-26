@@ -30,7 +30,12 @@ import { ProfileTab, ProfileGameRank } from './home/ProfileTab';
 import { HarmonyMotion } from '../common/HarmonyMotion';
 import { AchievementItem, computeAchievements } from '../common/GameAchievements';
 import { DailyFeaturedViewModel } from '../viewmodel/DailyFeaturedViewModel';
-import { DailyChallengeSpec, dailyChallengeForToday, dailyChallengeSession } from '../common/DailyChallenge';
+import {
+  DAILY_CONTINUATION_UNSUPPORTED,
+  DailyChallengeSpec,
+  dailyChallengeForToday,
+  dailyChallengeSession
+} from '../common/DailyChallenge';
 import { WidgetLaunch, widgetLaunch } from '../widgets/WidgetLaunch';
 
 @Entry
@@ -92,6 +97,7 @@ struct Index {
       this.showContinuationFeedback(true);
     });
     AppContinuation.setFailureHandler(() => { this.showContinuationFeedback(false); });
+    AppContinuation.setRejectHandler((reason: string) => { this.showContinuationRejected(reason); });
     AppContinuation.connect((): ContinuationNavigationState => {
       return { tab: this.currentTab, paths: this.pathStack.getAllPathName() };
     }, (state: AppContinuationState) => { this.restoreContinuation(state); });
@@ -109,6 +115,18 @@ struct Index {
       this.getUIContext().getPromptAction().showToast({ message: message });
     } catch (e) {
       // A disappearing window must not turn an otherwise valid continuation into a failure.
+    }
+  }
+
+  private showContinuationRejected(reason: string): void {
+    const resource: Resource = reason === DAILY_CONTINUATION_UNSUPPORTED
+      ? $r('app.string.continuation_daily_unsupported')
+      : $r('app.string.continuation_restore_failed');
+    const message: string = resolveString(resource, this.getUIContext().getHostContext());
+    try {
+      this.getUIContext().getPromptAction().showToast({ message: message });
+    } catch (e) {
+      // A disappearing window must not fail rejection handling.
     }
   }
 

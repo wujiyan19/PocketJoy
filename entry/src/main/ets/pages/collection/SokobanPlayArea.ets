@@ -31,6 +31,7 @@ export struct SokobanPlayArea {
   }
 
   selectBoard(level: number): void {
+    if (this.vm.dailyChallengeDate.length > 0) { this.pickerVisible = false; return; }
     if (level === this.vm.sokobanLevel) { this.pickerVisible = false; return; }
     const change = (): void => {
       this.vm.selectSokobanLevel(level);
@@ -175,17 +176,19 @@ export struct SokobanPlayArea {
             this.getUIContext().showAlertDialog({ title: $r('app.string.game_settings_rules'), message: $r('app.string.game_sokoban_rules'),
               confirm: { value: $r('app.string.game_settings_return'), action: () => {} } });
           })
-        Button($r('app.string.sokoban_select_level')).height($r('app.float.home_action_min_height'))
-          .backgroundColor(SemanticColors.surfaceHover).fontColor(SemanticColors.primary).fontSize(FontTokens.sizeBody)
-          .id('sokoban-picker-open').onClick(() => {
-            this.browseCampaign = this.vm.sokobanLevel > 0;
-            GameLifecycleBus.setSettingsVisible('sokoban', true);
-            this.pickerVisible = true;
-          }).bindSheet($$this.pickerVisible, this.Picker, {
-            preferType: SheetType.BOTTOM, height: SheetSize.MEDIUM, detents: [SheetSize.MEDIUM, SheetSize.LARGE],
-            showClose: false, dragBar: true, backgroundColor: SemanticColors.surface,
-            onDisappear: () => { this.pickerVisible = false; GameLifecycleBus.setSettingsVisible('sokoban', false); }
-          })
+        if (this.vm.dailyChallengeDate.length === 0) {
+          Button($r('app.string.sokoban_select_level')).height($r('app.float.home_action_min_height'))
+            .backgroundColor(SemanticColors.surfaceHover).fontColor(SemanticColors.primary).fontSize(FontTokens.sizeBody)
+            .id('sokoban-picker-open').onClick(() => {
+              this.browseCampaign = this.vm.sokobanLevel > 0;
+              GameLifecycleBus.setSettingsVisible('sokoban', true);
+              this.pickerVisible = true;
+            }).bindSheet($$this.pickerVisible, this.Picker, {
+              preferType: SheetType.BOTTOM, height: SheetSize.MEDIUM, detents: [SheetSize.MEDIUM, SheetSize.LARGE],
+              showClose: false, dragBar: true, backgroundColor: SemanticColors.surface,
+              onDisappear: () => { this.pickerVisible = false; GameLifecycleBus.setSettingsVisible('sokoban', false); }
+            })
+        }
       }.width('100%')
       Scroll() {
         Stack() {
