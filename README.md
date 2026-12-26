@@ -4,7 +4,7 @@
 
 **适用设备**　HarmonyOS 6.1.1 及以上的手机和平板。
 
-**[下载玩趣盒 v1.2.0（未签名 HAP，约 4.4 MiB）](https://github.com/wujiyan19/PocketJoy/releases/download/v1.2.0/LittleGames-1.2.0-release-unsigned.hap)** · [下载与安装](#下载与安装) · [玩法目录](#玩法目录) · [许可协议](#许可协议)
+**[下载玩趣盒 v1.2.1（未签名 HAP，约 4.5 MiB）](https://github.com/wujiyan19/PocketJoy/releases/download/v1.2.1/LittleGames-1.2.1-release-unsigned.hap)** · [下载与安装](#下载与安装) · [玩法目录](#玩法目录) · [许可协议](#许可协议)
 
 ## 下载与安装
 
@@ -12,19 +12,19 @@
 
 ### 已经装好轻启
 
-1. 在准备玩游戏的设备上下载文件 **`LittleGames-1.2.0-release-unsigned.hap`**。[下载 HAP](https://github.com/wujiyan19/PocketJoy/releases/download/v1.2.0/LittleGames-1.2.0-release-unsigned.hap)
+1. 在准备玩游戏的设备上下载文件 **`LittleGames-1.2.1-release-unsigned.hap`**。[下载 HAP](https://github.com/wujiyan19/PocketJoy/releases/download/v1.2.1/LittleGames-1.2.1-release-unsigned.hap)
 2. 第一次用轻启签装时，在轻启的**「我的」**登录华为开发者账号。按提示开启系统无线调试，在轻启中输入系统显示的端口并连接本机，再按系统提示确认信任。已经配置过的设备可直接进行下一步。
-3. 在轻启点**「本地」→「从本地签装」→「选择安装文件」**，选中刚下载的 HAP。确认显示的是「玩趣盒」和版本 **1.2.0**，点**「安装」**。完成后，从桌面打开玩趣盒。
+3. 在轻启点**「本地」→「从本地签装」→「选择安装文件」**，选中刚下载的 HAP。确认显示的是「玩趣盒」和版本 **1.2.1**，点**「安装」**。完成后，从桌面打开玩趣盒。
 
 ### 还没装轻启
 
-轻启作者提供过手机邀测安装，旧邀请已有人反馈过期，可先看作者是否更新了入口。GitHub 上的轻启安装包也需要签名，手边有电脑的话，可以直接按电脑指南安装玩趣盒。[轻启作者的首次安装说明](https://github.com/thx853068675-dev/QSStore/issues/1#issuecomment-6119712334) · [用电脑安装玩趣盒](docs/release/v1.2.0-INSTALL.zh-CN.md)
+轻启作者提供过手机邀测安装，旧邀请已有人反馈过期，可先看作者是否更新了入口。GitHub 上的轻启安装包也需要签名，手边有电脑的话，可以直接按电脑指南安装玩趣盒。[轻启作者的首次安装说明](https://github.com/thx853068675-dev/QSStore/issues/1#issuecomment-6119712334) · [用电脑安装玩趣盒](docs/release/v1.2.1-INSTALL.zh-CN.md)
 
 装好轻启后，按上面的[「已经装好轻启」](#已经装好轻启)步骤选择玩趣盒安装包。
 
 ### 从旧版升级并保留存档
 
-覆盖安装需要沿用给旧版签名的那张证书。如果上次是用轻启安装，请先登录原来的华为开发者账号。遇到**「确认清除应用数据」**时，选**「保留并跳过」**，旧版和存档会留在设备上，等换回原签名后再升级。升级或更换设备前，也可先在**「我的」→「设置」**中导出本地 JSON 备份。
+覆盖安装需要沿用给旧版签名的那张证书。如果上次是用轻启安装，请先登录原来的华为开发者账号。遇到**「确认清除应用数据」**时，选**「保留并跳过」**，旧版和存档会留在设备上，等换回原签名后再升级。新版继续兼容旧版 9×9 扫雷（8/10/14 雷）待续对局；`v1.1.1` 及更早版本没有 JSON 导出入口，直接沿用原签名覆盖安装即可保留存档，仅已具备本地备份功能的版本（如 `v1.2.0` 及以上）建议在升级或更换设备前先在**「我的」→「设置」**中导出本地 JSON 备份。
 
 ## 打开后玩什么
 
@@ -54,7 +54,7 @@
 
 </details>
 
-v1.2.0 新增离线每日挑战与月度徽章、核心玩法二期升级、本地 JSON 存档备份、17 款游戏原生 `Canvas` 渲染与 `taskpool` 异步计算，并完成死代码及 3D 资产瘦身与 GitHub Actions CI。完整改动见[版本说明](docs/release/v1.2.0.md)，从源码运行的步骤见[安装指南](docs/release/v1.2.0-INSTALL.zh-CN.md#用对应源码在-deveco-studio-运行)，本地数据与隐私说明见 [隐私声明](docs/release/privacy-policy-zh-CN.md) · [Privacy Policy (EN)](docs/release/privacy-policy-en-US.md)。
+v1.2.1 基于 v1.2.0 重点修复每日挑战与普通局存档隔离及规则锁定、跨设备接续身份保留与安全拒绝、本地 JSON 备份严格校验（含精选页「换一批」等全部合法设置）与写入/刷新失败时尝试回滚旧数据、旧版 9×9 扫雷（8/10/14 雷）续玩兼容，以及退出确认与清空数据三语文案；同时包含相对 v1.1.1 的每日挑战与月度徽章、核心玩法升级、原生 `Canvas` 渲染、`taskpool` 异步计算与包体瘦身。完整改动见[版本说明](docs/release/v1.2.1.md)，从源码运行的步骤见[安装指南](docs/release/v1.2.1-INSTALL.zh-CN.md#用对应源码在-deveco-studio-运行)，本地数据与隐私说明见 [隐私声明](docs/release/privacy-policy-zh-CN.md) · [Privacy Policy (EN)](docs/release/privacy-policy-en-US.md)。
 
 ## 许可协议
 
